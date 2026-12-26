@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tuft · Carpet lighting</title>
+<link rel="stylesheet" href="examples.css">
+<style>
+@font-face{font-family:Allo;src:url(../assets/AlloVariable.woff2)}
+body{--gap:clamp(12px,2vw,24px);font-family:Allo,system-ui}
+.bar{left:var(--gap);bottom:var(--gap);translate:none;background:#1c1917f2;gap:2px;padding:6px;touch-action:manipulation}
+.bar button{font-family:inherit;padding:0 14px;white-space:nowrap}
+.bar button:hover{background:#ffffff20}
+.bar button[aria-pressed=true]{background:#fff;color:#1c1917}
+.bar button:disabled{opacity:.45;cursor:default}
+.bar button:focus-visible{outline-color:#eaac61}
+.views{top:var(--gap);bottom:auto}
+#sun{width:40px;padding:0;display:grid;place-items:center}
+#sun[aria-pressed=true] svg{transform:scaleX(-1)}
+.bar i{width:1px;margin:8px 3px;background:#ffffff4d}
+.bar input{accent-color:white;width:clamp(80px,19vw,150px);margin:0 10px}
+#status{position:fixed;top:calc(50% - 16px);left:50%;translate:-50% 0;background:#1c1917ed;color:white;border-radius:22px;padding:7px 16px}
+#status:empty{display:none}
+@media(max-width:570px){.bar{left:50%;translate:-50% 0;padding:4px}
+.bar button{font-size:13px;padding:0 clamp(8px,2.8vw,13px)}
+.bar input{width:20vw;margin:0 4px}.bar i{margin:8px 1px}}
+@media(max-width:385px){.bar button{font-size:12px;padding:0 6px}.bar input{width:18vw;margin:0 2px}.bar{gap:1px}}
+</style>
+<body>
+<div class="bar views" role="group" aria-label="View and motion">
+ <button data-view="setup">Playroom</button>
+ <button data-view="ball" title="See the ball and adjust its weight">Ball</button>
+ <button data-view="yarn">Yarn</button>
+ <i aria-hidden="true"></i>
+ <button id="roll" aria-pressed="false">Roll ball</button>
+ <button id="sun" title="Light from the right" aria-label="Light from the right" aria-pressed="false">
+  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+   <circle cx="8" cy="9" r="3.1"/><path d="M8 2v1m0 12v1M1 9h1m12 0h1M3 4l.8.8m8.4 8.4.8.8M3 14l.8-.8M12.2 4.8 13 4M10 19h12l-3-3m3 3-3 3"/>
+  </svg>
+ </button>
+</div>
+<label class="load" for="mass">Ball weight
+ <input id="mass" type="range" min="50" max="3000" step="10" value="240">
+ <output id="grams" for="mass">240 g</output>
+</label>
+<div id="status" role="status">Growing the carpet…</div>
+<div class="bar" role="group" aria-label="Carpet lighting">
+ <button id="off">Scene only</button>
+ <input aria-label="Automatic carpet lighting strength" type="range" min="0" max="100" value="100">
+ <button id="on">Auto</button>
+ <i aria-hidden="true"></i>
+ <button id="bounce" aria-pressed="true" title="Light reflected from the ball and blocks onto the carpet">Bounce</button>
+ <button id="lens" aria-pressed="false" title="Toggle the optional camera pass on the whole image">Lens</button>
+</div>
+<script type="module" src="lighting.js"></script>
+</body>
+</html>

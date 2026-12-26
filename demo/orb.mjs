@@ -4,7 +4,8 @@ import * as THREE from 'three/webgpu';
 import {positionGeometry,attribute,uv,texture,vec2,vec3,atan,asin,acos,length,max,mix,step,smoothstep} from 'three/tsl';
 import {addStrands} from '../src/gpu/strands.mjs';
 import {grownElsewhere} from '../src/strand-groom.mjs';
-import {pileOf,strandsOf,yarnOf} from '../src/yarn-spec.mjs';
+import {yarnOf} from '../src/yarn-spec.mjs';
+import {cutPile} from './cut-pile.mjs';
 
 export const rnd=(i,j,k)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,2147483629)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296};
 export const drift=(x,y,k)=>{const i=Math.floor(x),j=Math.floor(y),e=t=>t*t*(3-2*t),u=e(x-i),v=e(y-j),q=(a,b)=>rnd(a,b,k);return 2*((q(i,j)*(1-u)+q(i+1,j)*u)*(1-v)+(q(i,j+1)*(1-u)+q(i+1,j+1)*u)*v)-1};
@@ -74,9 +75,7 @@ function plan(L0,real,fit,light,grown){
    shape:r=>{const i=r.from,n=dots[i],e=ways[i],tall=1+.12*(rnd(i,4,77)-.5);return {length:tall,path:(p,along)=>{const t=along/(len*tall)+.05,a=1.42*(t<.3?1:t>.7?-1:1-(t-.3)/.2);return [0,1,2].map(k=>e[k]*Math.cos(a)+n[k]*Math.sin(a)).concat(1)}}}}];
  }
  if(long)return [R,{...base,shadows:true,preset:'shag',length:L.mm/1000,spacing:gap,radius:L.fat??.00145,lift:.62,clump:.35,shade:1,sleep:4,form:{light:light*(L.light??1),gpu:{ball:R}}}];
- const made=strandsOf(pileOf({yarn:L.yarn,stitch:gap,mm:L.mm,strands:L.strands??1}));
- return [R,{...base,...made,layout:'given',roots:base.roots,shadows:base.shadows,touch:false,rod:false,inertia:0,sleep:.4,...L.fine||L.dome?{clump:0,vary:.01,girth:L.dome?.2:.05,lean:.03}:{},
-  form:{light:light*(L.light??1),...made.form,tip:L.full??(L.fine?1.12:1.7),gpu:{...made.form.gpu,ball:R,every:!!L.fine,splay:L.dome?0:L.fine?.35:1,dome:L.dome??0,soft:L.fine?.3:1,split:.95,groove:.45,uneven:L.fine?.08:.3,...L.fine||L.dome?{}:{lock:{deep:7,turn:1.1,wide:1.42,stray:.05,fill:1.2,foot:.33,pale:.55}}}},
+ return [R,{...base,...cutPile(L,R,light),layout:'given',roots:base.roots,shadows:base.shadows,touch:false,rod:false,inertia:0,sleep:.4,
   shape:r=>{const i=r.from,[x,y]=at[i],u=x/gap,v=y/gap;return {lay:(L.fine?.18+.08*drift(u/9,v/7,61):.012)+(L.fine?.02:.1)*rnd(i,9,22)**6,length:(L.cut?.(x,y)??1)*(1+(L.fine?.2:1)*(.06*drift(u/2.1,v/2.1,23)+.05*drift(u/3.9,v/3.4,24)+.035*(rnd(i,7,24)-.7)))}}}];
 }
 // Eight threads by eight of off-white cloth, over one and under the next.

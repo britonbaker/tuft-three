@@ -39,6 +39,7 @@ fn rSpeed(t:f32)->vec3f{
  let u=vec3f(rMod(a,256.),rMod(floor(a/256.),256.),floor(a/65536.));let v=vec3f(rMod(b,256.),rMod(floor(b/256.),256.),floor(b/65536.));
  return (mix(u,v,s-f32(i))-128.)*4./127.*smoothstep(0.,.25,t);
 }
+var<private> sMean:vec4f;
 fn rStrand(id:u32){
  sId=i32(id);sP=i32(${U('kind')}.z);let R=${U('body')}.x;let cut=${U('kind')}.x;
  sR=R*rFetch(3).w;sRoll=rFetch(0).w;sDown=min(.9,max(0.,-rFetch(2).w));
@@ -47,10 +48,14 @@ fn rStrand(id:u32){
  // Far away a pile's strands are finer than a pixel. Some shrink out of the
  // way, each at its own distance, and the rest widen to cover for them.
  if(cut>.5&&${U('nub')}.z<.5){let few=mix(mix(${f(FEW)},1.,${U('pass')}.y),1.,smoothstep(${f(FAR)},${f(NEAR)},.5*R/rPixel(rFetch(0).xyz)));let rank=(f32(sId)+.5)/${U('dim')}.w;sR*=pow(few,-.6)*max(.001,1.-smoothstep(few-.06,few,rank*(1.-.06)));}
+ // Below one pixel the loose ends disappear. Give their coverage to
+ // the surviving tuft instead of exposing the dark cloth through gaps.
+ if(${U('pass')}.w>0.){sR*=1.+.36*(1.-smoothstep(.45,1.28,.5*R/rPixel(rFetch(0).xyz)));}
  let form=${U('form')};
  sTwist=form.y*(.72+.6*rRnd(sId,1,7))*select(1.,-1.,form.x<.5&&rRnd(sId,2,7)<.5);
  sWear=0.;sBare=0.;if(sP>3){sWear=rFetch(7).w;sBare=floor(.5*sWear+.01)/31.;sWear-=62.*sBare;}
  sPx=.5*R/rPixel(rFetch(2*sP-2).xyz);
+ sMean=vec4f(rDyeAt(1.),sPx);
  // Too small for its fibres and big enough to see, a cut end is a few wisps of them.
  sWisp=min(1.,${U('brush')}.w)*smoothstep(1.1,2.6,sPx)*(1.-smoothstep(5.,15.,sPx))*(1.-.5*min(1.,1.6*${U('nub')}.x));
  // A cut end opens into a brush once its hairs are wide enough to draw.
@@ -289,32 +294,60 @@ fn rStapleAt(w:f32,q:Spine,R0:f32)->vec3f{
 // lock: x on, y how far down they start and z how far the whole end leans, both in radii, w how wide it is.
 // tress: x share that gets away, y how broad the inner ones are, z light left at their foot, w how much paler the tips are.
 var<private> fIn:f32;
+fn rCutPlies()->f32{return ${U('pass')}.w;}
 fn rLock(k:i32){
  fU=vec3f(rHash3(bitcast<vec3u>(vec3i(sId,k,211)))>>vec3u(8u))/16777216.;fV=vec3f(rHash3(bitcast<vec3u>(vec3i(sId,k,223)))>>vec3u(8u))/16777216.;
  fStray=fract(f32(k)*.6180340+.5)<${U('tress')}.x;
  let r=.62*sqrt(fract(.5+f32(k)*.7548777+rRnd(sId,3,229)));let a=6.2831853*fract(f32(k)*.5698403+rRnd(sId,4,229));let own=6.2831853*rRnd(sId,7,229);
- let c=select(-1.,1.,k%2==0)*.38*vec2f(cos(own),sin(own));let g=c+r*vec2f(cos(a),sin(a));
+ let side=select(-1.,1.,k%2==0);
+ var c=side*.38*vec2f(cos(own),sin(own));var radial=r;
+ let plies=i32(rCutPlies());
+ let legs=select(1,2,i32(${U('ply')}.x)>plies);
+ if(plies>0){
+  // Alternate the two cut legs even at the coarsest level. On a sparse
+  // stitch the legs already have separate spines, so centre each winding.
+  let angle=own+6.2831853*f32((k/legs)%plies)/f32(plies)+select(0.,.42*side,legs==2);
+  if(legs==1){c=vec2f(0.);}
+  c+=select(.46,.315,legs==2)*vec2f(cos(angle),sin(angle));
+  radial*=select(1.28,.98,legs==2)/sqrt(f32(plies));
+ }
+ let g=c+radial*vec2f(cos(a),sin(a));
  fR=length(g);fA=atan2(g.y,g.x);fC=c;fEdge=0.;
  // Broad ones fill the middle, fine ones lie over them.
  fIn=(1.-smoothstep(.45,.8,fR))*select(1.,0.,fStray||k%4==0);
  fDeep=min(.9*sLen,${U('lock')}.y*(.55+.75*fU.z));
  // One ply stands a little prouder than the other. Few fibres are as long as the longest.
  fLift=.3-1.25*fU.x*fU.x-.5*fR*fR+.14*select(-1.,1.,k%2==0)*(rRnd(sId,8,229)*2.-1.)+select(0.,.35*fV.y,fStray)-.3*fIn;
+ if(plies>0){
+  let cut=rRnd(sId,k%(legs*plies),229)*2.-1.;
+  fLift=.39-.88*fU.x*fU.x-.38*fR*fR+.4*cut+select(0.,.35*fV.y,fStray)-.3*fIn;
+ }
  hStart=1.-fDeep/sLen;hSpan=(fDeep+fLift)/sLen;
 }
 fn rLockAt(w:f32,q:Spine,R0:f32)->vec3f{
  // Neighbours mostly lean the same way, as a hand or a foot left them.
- let at=rFetch(0).xyz/(sR*9.);let own=2.6*rNoise(vec2f(at.x+9000.,at.z+9000.),1<<20,91)*3.1416+2.4*(rRnd(sId,5,229)-.5)-atan2(dot(q.vert,vec3f(1.,0.,0.)),dot(q.lat,vec3f(1.,0.,0.)));
+ let spun=rCutPlies()>0.;
+ // Project all three root coordinates. A flat patch is in local XY, so
+ // sampling XZ alone would comb a stripe straight across an entire row.
+ let root=rFetch(0).xyz;
+ let at=select(root.xz/(sR*9.),(root.xy+root.z*vec2f(.37,-.61))/(${U('body')}.x*8.),spun);
+ let own=select(2.6,2.8,spun)*rNoise(at+vec2f(9000.),1<<20,91)*3.1416+select(2.4,3.2,spun)*(rRnd(sId,5,229)-.5)-atan2(dot(q.vert,vec3f(1.,0.,0.)),dot(q.lat,vec3f(1.,0.,0.)));
  let D=fDeep+fLift;let below=(1.-w)*D;let f=smoothstep(3.4,-.2,below);
  // Its own way through the yarn: round it and in and out, a few radii to a turn.
  let ph=6.2831853*fV;let a=w*D*(.55+.5*fV.x);let b=w*D*(1.25+.8*fV.y);
- let th=fA+sRoll+.5*sTwist*below+(.36*sin(a+ph.x)+.17*sin(b+ph.y))*(.55+.6*fR);
- let R=R0*${U('lock')}.w*clamp(fR+.16*sin(a*1.3+ph.z)+.07*sin(b+ph.x),0.,1.08)*(1.+.1*f);
+ // Within a ply the twist survives almost to the cut. Fibres stray less
+ // far from their neighbours, then curl away together at the very end.
+ let stray=select(1.,.48,spun);
+ let th=fA+sRoll+select(.5,.78,spun)*sTwist*below+stray*(.36*sin(a+ph.x)+.17*sin(b+ph.y))*(.55+.6*fR);
+ let R=R0*${U('lock')}.w*clamp(fR+stray*(.16*sin(a*1.3+ph.z)+.07*sin(b+ph.x)),0.,1.08)*(1.+.1*f);
  let lean=${U('lock')}.z*(.35+1.1*rRnd(sId,6,229))*f*f;
  // Crimp, and the free end's own curl: most hardly, some right over.
- let crimp=(.03+.055*fU.y)*smoothstep(4.5,1.,below);let c1=below*(3.4+1.8*fV.z)+ph.x;let c2=below*(3.+2.*fU.y)+ph.y;
- let far=select(1.,1.9,fStray);let e=clamp(1.-below/far,0.,1.);let hook=select(.3+2.6*fV.y*fV.y,1.3+2.6*fV.y,fStray);let turn=hook*e*e;let round=far*.6/max(.6,hook)*select(1.,1.25,fStray);
- let way=6.2831853*fU.y;let out=round*(1.-cos(turn));let drop=round*(sin(turn)-turn)*.75;
+ let crimp=(.03+.055*fU.y)*select(1.,.64,spun)*smoothstep(4.5,1.,below);let c1=below*(3.4+1.8*fV.z)+ph.x;let c2=below*(3.+2.*fU.y)+ph.y;
+ let far=select(1.,1.9,fStray);let e=clamp(1.-below/far,0.,1.);
+ let hook=select(select(.3+2.6*fV.y*fV.y,1.3+2.6*fV.y,fStray),select(.35+1.9*fV.y*fV.y,1.6+2.27*fV.y,fStray),spun);
+ let turn=hook*e*e;let round=far*.6/max(.6,hook)*select(1.,1.25,fStray);
+ let way=select(6.2831853*fU.y,atan2(fC.y,fC.x)+sRoll+.97+1.8*(fU.y-.5),spun);
+ let out=round*(1.-cos(turn));let drop=round*(sin(turn)-turn)*.75;
  lRad=q.lat*cos(th)+q.vert*sin(th);
  return q.at+sTrail*w*w+sR*(lRad*R+q.lat*(lean*cos(own)+out*cos(way)+crimp*cos(c1))+q.vert*(lean*sin(own)+out*sin(way)+crimp*sin(c2))+q.along*(drop-.18*lean));
 }

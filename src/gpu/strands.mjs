@@ -9,13 +9,20 @@ export {strandPresets,strandField};
 
 const watchers=new WeakMap();
 // Call back before the scene is drawn for a camera, but not for its shadows.
-function attach(scene,fn){
+export function attach(scene,fn){
  let list=watchers.get(scene);
  if(!list){
-  list=new Set();watchers.set(scene,list);const before=scene.onBeforeRender;
-  scene.onBeforeRender=function(renderer,s,camera,...rest){before.call(this,renderer,s,camera,...rest);if(!scene.overrideMaterial)for(const f of list)f(renderer,camera)};
+  const own=Object.hasOwn(scene,'onBeforeRender'),before=scene.onBeforeRender;
+  list=new Set();watchers.set(scene,list);
+  const render=function(renderer,s,camera,...rest){before.call(this,renderer,s,camera,...rest);if(!scene.overrideMaterial)for(const f of list)f(renderer,camera)};
+  scene.onBeforeRender=render;
+  list.restore=()=>{
+   watchers.delete(scene);
+   if(scene.onBeforeRender!==render)return;
+   if(own)scene.onBeforeRender=before;else delete scene.onBeforeRender;
+  };
  }
- list.add(fn);return ()=>list.delete(fn);
+ list.add(fn);return ()=>{if(list.delete(fn)&&!list.size)list.restore()};
 }
 export function addStrands(scene,options={}){
  if(!scene?.isScene)throw TypeError('Expected a Three.js Scene');

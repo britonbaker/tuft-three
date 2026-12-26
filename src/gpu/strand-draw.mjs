@@ -41,7 +41,8 @@ export function ropeDraw({G,sim,style,form={},thread='#b5452e',beads=0,seed=1,sh
  // Cut ends as locks of long fibres that turn over together: how far down they start, how far they turn, how wide they end.
  put('lock',f.cut&&f.brush&&f.lock?1:0,f.lock?.deep??5,f.lock?.turn??1.1,f.lock?.wide??1.05);
  // every: draw all strands however small. In a knotted pattern each is a colour of its own, and a third of them is noise.
- put('pass',f.lock?.pass??0,f.every?1:0,0,0);put('tress',f.lock?.stray??.08,f.lock?.fill??2.4,f.lock?.foot??.3,f.lock?.pale??.35);
+ // pass.z is reserved for job capacity. pass.w is the number of plies per cut leg.
+ put('pass',f.lock?.pass??0,f.every?1:0,0,f.lock?.plies??0);put('tress',f.lock?.stray??.08,f.lock?.fill??2.4,f.lock?.foot??.3,f.lock?.pale??.35);
 
  // Trinkets first: where a strand is held no hair may grow.
  const rnd=(i,k)=>{const x=Math.sin(i*127.1+k*311.7+seed*17.3)*43758.5453;return x-Math.floor(x)};
@@ -155,6 +156,7 @@ export function ropeDraw({G,sim,style,form={},thread='#b5452e',beads=0,seed=1,sh
   m.colorNode=tint;m.normalNode=n;
   const much=varying(ofBody('oFuzz','f32')(a)),lit=light_('ropeLit'),gloss=setting('look').y,shine=setting('body').w;
   m.strand={face:n,along:T,lit:(L,V)=>lit({N:n,T,V,L,dye:tint,open,gloss}).add(bloom(L,V,N_,tint,open,much)).mul(shine),halo:halo(positionViewDirection,N_,tint,open,much),open,gloss,light:shine,bounce:true,hands:setting('pass').x,pile:setting('brush').x,out:normalize(mix(n,normalize(X),setting('brush').x.mul(.8)))};
+  m.strand.mean=varying(ofBody('sMean','vec4f')(a));
   if(k)cover(m,ofHairs('hAlpha','f32')(q));
   return m;
  };
@@ -169,6 +171,7 @@ export function ropeDraw({G,sim,style,form={},thread='#b5452e',beads=0,seed=1,sh
   loose.colorNode=dye;loose.normalNode=n;
   const much=varying(ofLoose('oFuzz','f32')(a)),lit=light_('fuzzLit'),gloss=setting('look').y,shine=setting('body').w;
   loose.strand={face:n,along:T,lit:(L,V)=>lit({N:n,T,V,L,dye,open:cov.y,gloss}).add(bloom(L,V,N_,dye,cov.y,much,true)).mul(shine),open:cov.y,gloss:float(0),halo:halo(positionViewDirection,N_,dye,cov.y,much,true),light:shine,bounce:false,hands:setting('pass').x,pile:setting('brush').x};
+  loose.strand.mean=varying(ofLoose('sMean','vec4f')(a));
   cover(loose,cov.x);
  }
  const meshes=parts.map(p=>{

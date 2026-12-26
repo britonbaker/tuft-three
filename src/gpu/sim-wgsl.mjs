@@ -11,7 +11,7 @@ export const CHUNK=4,FLOW=1048576,CROWD=4096;
 export const JOLT=.05;
 // Where everything sits in the uniform buffer, in vec4s.
 export const LAYOUT=(()=>{const o={};let n=0;for(const [k,l] of [['size',1],['count',1],['origin',1],['dim',1],['gravity',1],['crowd',1],['hold',1],['rod',1],['wear',1],['misc',1],['plane',1],['delta',4],
- ['sphere',SPHERES],['sphereVel',SPHERES],['boxC',BOXES],['boxVel',BOXES],['boxH',BOXES],['boxR',3*BOXES],['fieldIn',8],['fieldWas',8]]){o[k]=n;n+=l}o.total=n;return o})();
+ ['sphere',SPHERES],['sphereVel',SPHERES],['sphereSpin',SPHERES],['boxC',BOXES],['boxVel',BOXES],['boxH',BOXES],['boxR',3*BOXES],['fieldIn',8],['fieldWas',8]]){o[k]=n;n+=l}o.total=n;return o})();
 
 export const simWGSL=(P,solves=3)=>/*wgsl*/`
 const P=${P}u;const M=${P};const SOLVES=${solves};
@@ -28,7 +28,7 @@ struct Sim{
  misc:vec4f,    // steps a second, the time of the static, static on, how much of a jolt stays
  plane:vec4f,
  delta:mat4x4f,
- sphere:array<vec4f,${SPHERES}>,sphereVel:array<vec4f,${SPHERES}>,
+ sphere:array<vec4f,${SPHERES}>,sphereVel:array<vec4f,${SPHERES}>,sphereSpin:array<vec4f,${SPHERES}>,
  boxC:array<vec4f,${BOXES}>,boxVel:array<vec4f,${BOXES}>,boxH:array<vec4f,${BOXES}>,boxR:array<mat3x3f,${BOXES}>,
  fieldIn:array<mat4x4f,2>,fieldWas:array<mat4x4f,2>
 }
@@ -85,11 +85,18 @@ fn solid(q:vec3f)->f32{
 }
 // Push a point out of every collider. hit is the velocity of what it touched
 // (per step) and 1 when it touched anything.
-fn collide(at:vec3f,hit:ptr<function,vec4f>)->vec3f{
+fn collide(at:vec3f,hit:ptr<function,vec4f>,tip:bool)->vec3f{
  var q=at;let thick=u.hold.z;
  for(var i=0u;i<u.count.x;i++){
-  let d=q-u.sphere[i].xyz;let r=u.sphere[i].w+thick;let l=length(d);
-  if(l<r){q=u.sphere[i].xyz+d*(r/max(l,1.e-7));*hit=vec4f(u.sphereVel[i].xyz,1.);}
+  let d=q-u.sphere[i].xyz;let r=u.sphere[i].w+select(thick,u.sphereSpin[i].w,tip);let l=length(d);
+  if(l<r){
+   let n=select(vec3f(0.,1.,0.),d/max(l,1.e-7),l>1.e-7);
+   q=u.sphere[i].xyz+n*r;
+   // Friction follows the tangent at the contact, never the receding
+   // normal. The position projection already resolves penetration.
+   let v=u.sphereVel[i].xyz;
+   *hit=vec4f(v-n*dot(n,v)+cross(u.sphereSpin[i].xyz,n),1.);
+  }
  }
  // Twice through the boxes: out of one may be into the next where they meet.
  for(var turn_=0u;turn_<2u;turn_++){
@@ -271,8 +278,8 @@ fn turn(a:vec3f,b:vec3f,v:vec3f)->vec3f{
   if(dl>1.e-9){d/=dl;}else{d=want;}
   d=normalize(mix(d,want,kl)+1.e-7*want);
   var qk=root+L*d;var hit=vec4f(0.);
-  for(var n=0;n<2;n++){let pc=collide(qk,&hit);qk=root+L*normalize(pc-root+1.e-9*d);}
-  qk=collide(qk,&hit);q[k]=qk;hits[k]=hit;
+  for(var n=0;n<2;n++){let pc=collide(qk,&hit,k==M-1);qk=root+L*normalize(pc-root+1.e-9*d);}
+  qk=collide(qk,&hit,k==M-1);q[k]=qk;hits[k]=hit;
   cDirLast=normalize(qk-root+1.e-9*d);rDirLast=rDir;
  }
  pos[b]=vec4f(q[0],0.);prev[b]=vec4f(q[0],0.);
@@ -327,7 +334,7 @@ fn invert(m:mat3x3f)->mat3x3f{
     if(sl>1.e-7){A+=outer(n,u.wear.x*out_[k].w);g+=u.wear.x*out_[k].w*n*dot(n,go);}
    }
    // On a head or a shoulder: held out of it, free to slide along it.
-   var hit=vec4f(0.);let y=collide(x[k],&hit)-x[k];
+   var hit=vec4f(0.);let y=collide(x[k],&hit,k==M-1)-x[k];
    if(hit.w>0.){let sl=length(y);if(sl>1.e-7){A+=outer(y/sl,80.);g+=80.*y;}}
    if(k>1){let B=stiff(dir[k],kx[k],ky[k]);let m=B*I[k-1];A-=m*B;g+=m*r[k-1];}
    I[k]=invert(A);r[k]=g;
@@ -340,7 +347,7 @@ fn invert(m:mat3x3f)->mat3x3f{
  }
  pos[b]=vec4f(p[0],0.);prev[b]=vec4f(p[0],0.);
  for(var k=1;k<M;k++){
-  var hit=vec4f(0.);let q=collide(x[k],&hit);var was_=o[k];
+  var hit=vec4f(0.);let q=collide(x[k],&hit,k==M-1);var was_=o[k];
   if(hit.w>0.){was_=mix(was_,q-hit.xyz,u.hold.y);}
   // Strands that lean on each other stick when they barely slide.
   if(out_[k].w>0.||!touching){let v=q-was_;was_=q-v*smoothstep(0.,u.wear.y,length(v));}

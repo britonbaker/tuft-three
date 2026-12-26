@@ -1,29 +1,65 @@
 {
   "name": "tuft-three",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Rugs, yarn, braids and fur for three.js, strand by strand. Runs on WebGPU.",
   "type": "module",
   "license": "MIT",
   "author": "Briton Baker",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/britonbaker/tuft-three.git"
+  },
+  "homepage": "https://github.com/britonbaker/tuft-three#readme",
+  "bugs": {
+    "url": "https://github.com/britonbaker/tuft-three/issues"
+  },
+  "types": "./src/index.d.mts",
   "exports": {
-    ".": "./src/index.mjs",
+    ".": {
+      "types": "./src/index.d.mts",
+      "default": "./src/index.mjs"
+    },
+    "./camera": {
+      "types": "./src/camera.d.mts",
+      "default": "./src/camera.mjs"
+    },
     "./package.json": "./package.json"
   },
-  "files": ["src", "AGENTS.md", "THIRD-PARTY-LICENSES.txt"],
+  "files": [
+    "src",
+    "AGENTS.md",
+    "THIRD-PARTY-LICENSES.txt"
+  ],
   "sideEffects": false,
   "scripts": {
     "start": "node scripts/build.mjs --serve",
     "build": "node scripts/build.mjs",
-    "test": "node --test test/pack.test.mjs && node test/spec.mjs",
+    "test": "node --test test/pack.test.mjs && node test/spec.mjs && npm run test:types",
+    "test:types": "tsc --noEmit --strict --module nodenext --target es2022 test/consumer.mts",
     "test:gpu": "node scripts/build.mjs && node test/pages.mjs"
   },
   "peerDependencies": {
     "three": ">=0.188.0 <0.189.0"
   },
   "devDependencies": {
+    "@types/three": "0.188.0",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.49.0",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "typescript": "6.0.3"
   },
-  "keywords": ["three", "threejs", "webgpu", "tsl", "wgsl", "carpet", "rug", "yarn", "fur", "hair", "braids", "strands"]
+  "keywords": [
+    "three",
+    "threejs",
+    "webgpu",
+    "tsl",
+    "wgsl",
+    "carpet",
+    "rug",
+    "yarn",
+    "fur",
+    "hair",
+    "braids",
+    "strands"
+  ]
 }

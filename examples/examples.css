@@ -9,3 +9,10 @@ p{position:fixed;left:24px;top:24px;margin:0;pointer-events:none}
 #yarns button[aria-pressed=true]{outline:2px solid #fff;outline-offset:2px}
 #yarns{gap:12px;padding:12px}
 .bar button:focus-visible{outline:2px solid #8a827b;outline-offset:3px}
+.load{--edge:var(--pad,var(--gap,24px));display:none;position:fixed;top:var(--edge);right:var(--edge);align-items:center;gap:12px;
+ height:52px;padding:0 18px;border-radius:99px;background:#1c1917f2;color:white;font-size:14px;white-space:nowrap}
+.views:has([data-view=ball][aria-pressed=true])~.load{display:flex}
+.load input{min-width:0;width:clamp(94px,14vw,148px);height:32px;margin:0;cursor:pointer;accent-color:#eaac61;touch-action:none}
+.load output{width:7ch;text-align:right;font-variant-numeric:tabular-nums}
+.load input:focus-visible{outline:2px solid #eaac61;outline-offset:2px}
+@media(max-width:880px){.load{top:calc(var(--edge) + 60px);right:50%;translate:50% 0;height:42px;font-size:13px;gap:8px;padding:0 14px}}

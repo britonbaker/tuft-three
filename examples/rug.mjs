@@ -1,4 +1,4 @@
-// A rug from a real yarn. The ball presses into the pile and leaves a track.
+// A rug from a real yarn. The pile recovers behind a rolling ball.
 import * as THREE from 'three/webgpu';
 import {addStrands,pileOf,strandsOf} from 'tuft-three';
 import {makeStage} from './stage.mjs';
@@ -25,8 +25,14 @@ function design(x,y){
 const pile=pileOf({yarn:'red-heart-super-saver',stitch:.0032,mm:13});
 const rug=addStrands(scene,{...strandsOf(pile),surface:cloth,colliders:[ball],color:tuft=>design(tuft.p[0],tuft.p[1])});
 
+const radius=ball.geometry.parameters.radius,axis=new THREE.Vector3();
+const y=cloth.position.y+radius+(pile.mm-pile.sphereSink({kg:.18,radius}))/1000;
+let placed=false;
 run((dt,t)=>{
- const a=t*.7,x=.24*Math.cos(a),z=.13*Math.sin(2*a),y=.054;
+ const a=t*.7,x=.24*Math.cos(a),z=.13*Math.sin(2*a);
+ const dx=x-ball.position.x,dz=z-ball.position.z;
+ if(placed&&(dx||dz))ball.rotateOnWorldAxis(axis.set(dz,0,-dx).normalize(),Math.hypot(dx,dz)/radius);
  ball.position.set(x,y,z);
+ placed=true;
 });
-globalThis.example={rug,pile};
+globalThis.example={rug,pile,ball};

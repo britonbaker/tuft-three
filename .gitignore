@@ -2,3 +2,7 @@ node_modules
 site
 .DS_Store
 *.log
+*.tgz
+.npmrc
+.env
+.env.*

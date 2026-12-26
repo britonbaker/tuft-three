@@ -1,4 +1,4 @@
-// Real yarn in, strands out. Nothing here is tuned by eye: a yarn is its fibre, its
+// Real yarn in, strands out. The physical model starts with a yarn's fibre, its
 // weight a metre and its plies; a pile is that yarn at so many tufts, so tall. How
 // many fibres, how thick, how full and how firm all follow.
 // Every number says where it came from. 'assumed' ones are the ones to go and measure.
@@ -57,6 +57,24 @@ export function pileOf({yarn,stitch,row=stitch,tufts=1/(stitch*row),mm,strands=1
  const y=yarnOf(yarn),legs=2*tufts*strands,E=gpaOf(y.fibre),grams=legs*mm/1000*y.tex/1000,v0=legs*y.solid*1e-6;
  const hold=K.column*legs*y.fibres*Math.PI**2*E*1e9*Math.PI/64*(roundOf(y.fibre)*1e-6)**4/(mm/1000)**2/1000; // kPa
  const height=p=>v0?mm*v0/Math.max(v0,full(p,v0,E,hold)):0;                      // mm of pile left under p kPa
+ // Static indentation under a rigid ball. Its footprint grows under load.
+ // Invert height() on each ring, then integrate p over projected area.
+ // At depth h*u within a dent h*x, dA = 2*pi*h*(radius-h*x+h*u) du.
+ // Factor the integral to keep very shallow contacts well conditioned.
+ function sphereSink({kg,radius}){
+  if(!Number.isFinite(kg)||kg<0||!Number.isFinite(radius)||radius<=0)throw RangeError('Use a nonnegative mass in kg and a positive radius in metres');
+  if(!kg)return 0;
+  const h=mm/1000,bulk=K.value*E*1e9*v0**3;
+  let lo=0,hi=Math.min(1,radius/h);
+  if(!legs)return mm*hi;
+  for(let i=0;i<40;i++){
+   const x=(lo+hi)/2,gap=1-x;
+   const column=hold*1000*x*(radius-h*x/2);
+   const crush=bulk*x*x*(radius*(3-2*x)-h*x*gap)/(2*gap*gap);
+   if(2*Math.PI*h*(column+crush)<kg*9.81)lo=x;else hi=x;
+  }
+  return mm*(lo+hi)/2;
+ }
  return {yarn:y,tufts,stitch,row,apart,mm,strands,cut,wear,legs,grams,
   filled:v0,                                                              // share that is fibre
   covered:Math.min(1,legs*Math.PI/4*(y.mm/1000)**2),                      // share of the backing under yarn
@@ -65,6 +83,7 @@ export function pileOf({yarn,stitch,row=stitch,tufts=1/(stitch*row),mm,strands=1
   thickness:p=>height(p)+K.backing,
   // Force on a footprint, in kg and cm2: what lands on the pile sinks this far.
   under:({kg,cm2})=>mm-height(kg*9.81/(cm2/1e4)/1000),
+  sphereSink,
   // How firm this is beside a middling wool rug, for the simulation's crowd.
   firmness:v0?(E*v0**3)/(gpaOf(fibres.wool)*.06**3):0};
 }
@@ -95,4 +114,16 @@ export function strandsOf(pile){
    // WebGPU only: the cut end drawn as fibre ends, then as every fibre in it (at most 1600, which hides the rest).
    // bunches: the plies that open side by side in one tuft. Nubs shorn round and apart are one brush each: none.
    gpu:{hairs:[9,Math.min(42,round/4),Math.min(120,round)],comb:looks[id].comb*.45,relief:1.4,gloss:looks[id].gloss*.5,shells:0,bunches:pile.apart?0:Math.min(24,y.plies*strands*(one?2:1)),fuzz:Math.min(1600,y.fibres*strands*(one?2:1)),full:110,brush:1,wisps:20,fibre:y.fibre.um*1e-6,ends}}};
+}
+
+// A hand-tufted cut, in metres apart and millimetres tall. As with any
+// finish, the amount of bloom and the cut variation are visual choices.
+// The stitch still determines the roots. Only the free ends fan out.
+export function naturalPile({yarn='red-heart-super-saver',stitch=.003,mm=15}={}){
+ if(!Number.isFinite(stitch)||stitch<=0||!Number.isFinite(mm)||mm<=0)throw RangeError('Use positive stitch spacing in metres and a height in millimetres');
+ const o=strandsOf(pileOf({yarn,stitch,mm})),{form,radius}=o;
+ const lock={plies:form.plies,deep:6.6,turn:.82,wide:1.47,stray:.05,fill:1.6,foot:.37,pale:.23};
+ return {...o,radius:radius*1.11,lean:.15,clump:.115,vary:.069,wander:.22,
+  curl:Math.min(radius*.39,o.length*.045),curlLength:o.length*1.27,girth:.112,
+  form:{...form,light:1.115,tip:1.52,gpu:{...form.gpu,soft:1,split:.95,groove:.45,uneven:.3,lock}}};
 }

@@ -1,10 +1,51 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>Tuft: a whole room</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tuft · A whole room</title>
 <link rel="stylesheet" href="examples.css">
-<p>Drag to look round, scroll to come close. Roll the white ball.</p>
-<div class="bar" role="group" aria-label="Carpet"><button data-look="grid">Grid</button><button data-look="squares">Squares</button><button data-look="plain">Plain</button><button data-look="shag">Shag</button></div>
+<style>
+@font-face{font-family:Allo;src:url(../assets/AlloVariable.woff2)}
+body{--pad:clamp(12px,2vw,24px);font-family:Allo,system-ui}
+.bar{bottom:var(--pad);left:var(--pad);translate:none;background:#1c1917f2;box-shadow:0 3px 16px #160b021e;gap:2px;padding:6px;touch-action:manipulation}
+.bar button{font-family:inherit;padding:0 14px;white-space:nowrap}
+.bar button:hover{background:#ffffff20}
+.bar button[aria-pressed=true]{background:#fff;color:#1c1917}
+.bar button:focus-visible{outline-color:#eaac61}
+.views{top:var(--pad);bottom:auto}
+#roll{display:flex;align-items:center;gap:7px;padding-left:16px}
+#roll::before{content:"";border:5px solid transparent;border-left:8px solid currentColor;border-right:0}
+#roll[aria-pressed=true]{background:none;color:white}
+#roll[aria-pressed=true]::before{width:9px;height:9px;background:currentColor;border:0}
+.views i{width:1px;margin:8px 0 8px 6px;background:#ffffff4d}
+#status{position:fixed;bottom:calc(var(--pad) + 60px);left:var(--pad);border-radius:25px;background:#1c1917ec;color:white;padding:7px 14px;font-size:13px;pointer-events:none}
+#status:empty{display:none}
+#help{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:550px){.bar{left:50%;translate:-50% 0;padding:4px;gap:0}.bar button{font-size:13px;padding:0 clamp(7px,2.75vw,13px);height:42px}#roll{padding-left:10px}.views i{margin-left:2px}}
+@media(max-width:385px){.bar button{font-size:12px;padding:0 7px}.views #roll{padding-left:7px;gap:4px}.views i{margin-left:0}}
+</style>
+<body>
+<p id="help">Drag to orbit, scroll or pinch to zoom. Drag the ball to press into the pile or choose Roll ball to see it move.</p>
+<div class="bar views" role="group" aria-label="View and motion" aria-describedby="help">
+ <button data-view="room">Room</button>
+ <button data-view="ball" title="See the ball and adjust its weight">Ball</button>
+ <button data-view="yarn">Yarn</button>
+ <i aria-hidden="true"></i>
+ <button id="roll" aria-pressed="false" title="Roll the ball across the carpet and back">Roll ball</button>
+ <button id="bounce" aria-pressed="true">Bounce</button>
+</div>
+<label class="load" for="mass">Ball weight
+ <input id="mass" type="range" min="50" max="3000" step="10" value="420">
+ <output id="grams" for="mass">420 g</output>
+</label>
+<div id="status" role="status">Growing the carpet…</div>
+<div class="bar" role="group" aria-label="Carpet">
+ <button data-look="grid">Grid</button>
+ <button data-look="squares">Squares</button>
+ <button data-look="steel">Steel</button>
+ <button data-look="plain">Plain</button>
+ <button data-look="shag">Shag</button>
+</div>
 <script type="module" src="room.js"></script>
+</body>
 </html>

@@ -1,8 +1,9 @@
 // Wall to wall: a whole floor of strands in one call. One patch is grown, then laid again and again, dyed anew for
 // each place and cut to the floor's outline.
 import * as THREE from 'three';
-import {addStrands} from './gpu/strands.mjs';
-import {grownElsewhere} from './strand-groom.mjs';
+import {addStrands,attach} from './gpu/strands.mjs';
+import {carpetLight} from './gpu/carpet-light.mjs';
+import {grownElsewhere,strandPresets} from './strand-groom.mjs';
 import {pileOf,strandsOf} from './yarn-spec.mjs';
 
 // The outline of everything on a mesh that faces up, as edges on the ground in the world: x and -z, in metres.
@@ -41,18 +42,35 @@ const drift=(x,y,k)=>{const i=Math.floor(x),j=Math.floor(y),e=t=>t*t*(3-2*t),u=e
 // color: one, or a function of a place on the floor, x to the right and y away, in metres from its middle.
 // most: strands in all. A floor that needs more gets a wider stitch of thicker yarn, and carpet.notes says so.
 // uneven: how much one tuft's dye differs from the next. under: the colour of the backing.
+// lighting: 'scene' by default. 'auto' adds local shading to these strands only.
 export function addCarpet(scene,options={}){
- const {surface,yarn='reflect-wool',stitch=.0032,mm=13,color='#b9ab94',most=2e6,uneven=1,under='#2b2623',...rest}=options;
+ const {surface,yarn='reflect-wool',stitch=.0032,mm=13,color='#b9ab94',most=2e6,uneven=1,under='#2b2623',lighting='scene',...rest}=options;
+ if(!scene?.isScene)throw TypeError('Expected a Three.js Scene');
  if(!surface?.isMesh)throw TypeError('Pass the floor mesh as surface');
+ if(lighting!=='scene'&&lighting!=='auto')throw RangeError('Use lighting "scene" or "auto"');
+ if(lighting==='auto'&&rest.room)throw RangeError('Choose lighting "auto" or your own room lighting callback');
+ if(!(most>0))throw RangeError('Use a positive strand budget for most');
+ if(rest.unit!==undefined&&(!Number.isFinite(rest.unit)||rest.unit<=0))throw RangeError('unit is how many scene units a metre is');
  const unit=rest.unit??1,{edges,height}=outline(surface,unit),notes=[];
- const xs=edges.flatMap(e=>[e[0],e[2]]),ys=edges.flatMap(e=>[e[1],e[3]]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),mx=(x0+x1)/2,my=(y0+y1)/2;
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+ for(const [ax,ay,bx,by] of edges){
+  x0=Math.min(x0,ax,bx);x1=Math.max(x1,ax,bx);y0=Math.min(y0,ay,by);y1=Math.max(y1,ay,by);
+ }
+ const mx=(x0+x1)/2,my=(y0+y1)/2;
  const area=Math.abs(edges.reduce((s,[ax,ay,bx,by])=>s+ax*by-bx*ay,0))/2;
- const pile={segments:4,shadows:false,inertia:0,touch:false,rod:false,seed:3,...rest.preset?{}:strandsOf(pileOf({yarn,stitch,mm})),...rest};
+ if(!Number.isFinite(area)||!area||x1<=x0||y1<=y0)throw RangeError('Expected a floor with a non-empty outline');
+ const pile={segments:4,shadows:false,inertia:0,touch:false,rod:false,seed:3,colliders:[],...rest.preset?{}:strandsOf(pileOf({yarn,stitch,mm})),...rest};
  if(rest.preset)pile.spacing??=rest.preset==='shag'?.0047:rest.preset==='plush'?.0031:.006;
+ if(![pile.spacing,pile.across??pile.spacing].every(n=>Number.isFinite(n)&&n>0))throw RangeError('Use a positive stitch and row spacing');
  const need=area/pile.spacing/(pile.across??pile.spacing)*(pile.legs??(rest.preset==='shag'?2:1)),wider=Math.max(1,Math.sqrt(need/most));
  if(wider>1){pile.radius=(pile.radius??.0015)*wider;pile.spacing*=wider;if(pile.across)pile.across*=wider;const n=v=>(Math.round(v/1e3)*1e3).toLocaleString('en-US');notes.push(`${n(need)} strands would cover this floor. The stitch is ${wider.toFixed(2)} times as wide to stay under ${n(most)}`)}
  // A patch is a whole number of stitches both ways, so the next one carries on its rows.
  const across=pile.across??pile.spacing,wide=Math.max(1,Math.round(.9*wider/pile.spacing))*pile.spacing,tall=Math.max(1,Math.round(.9*wider/across))*across;
+ const light=lighting==='auto'?carpetLight(scene,{
+  surface,unit,x0,x1,z0:-y1,z1:-y0,y:height/unit+.0008+(pile.length??strandPresets[pile.preset]?.length??.013),colliders:pile.colliders
+ },notes):null;
+ if(light)pile.room=light.room;
+ const detach=light?attach(scene,light.update):null;
  const patch=new THREE.Mesh(new THREE.PlaneGeometry(wide*unit,tall*unit));patch.rotation.x=-Math.PI/2;
  const tiles=[],todo=[];
  for(let i=Math.floor((x0-mx)/wide-.5);i<=(x1-mx)/wide+.5;i++)for(let j=Math.floor((y0-my)/tall-.5);j<=(y1-my)/tall+.5;j++){
@@ -63,7 +81,7 @@ export function addCarpet(scene,options={}){
  // The backing, a hair above the floor.
  const cloth=new THREE.Mesh(surface.geometry,new THREE.MeshStandardMaterial({color:under,roughness:1}));cloth.name='Tuft • backing';cloth.receiveShadow=true;cloth.matrixAutoUpdate=false;
  scene.updateMatrixWorld();cloth.matrix.copy(scene.matrixWorld).invert().multiply(new THREE.Matrix4().makeTranslation(0,.0008*unit,0)).multiply(surface.matrixWorld);cloth.visible=false;scene.add(cloth);
- let grown=null,gone=false,shown=true,strands=0;const dye=new THREE.Color(),pack=c=>[c.r,c.g,c.b].reduce((a,v,k)=>a+Math.round(255*Math.sqrt(Math.min(1,Math.max(0,v))))*256**k,0);
+ let grown=null,gone=false,shown=true,complete=false,strands=0;const dye=new THREE.Color(),pack=c=>[c.r,c.g,c.b].reduce((a,v,k)=>a+Math.round(255*Math.sqrt(Math.min(1,Math.max(0,v))))*256**k,0);
  function lay({x,y,cut}){
   grown??=grownElsewhere({...pile,surface:patch,colliders:[],maxStrands:1e6,color:'#fff'});
   const P=pile.segments+1,R=grown.roots,keep=[];
@@ -80,9 +98,16 @@ export function addCarpet(scene,options={}){
   const tile=addStrands(scene,{...pile,surface:spot,grown:g,maxStrands:1e6});tile.visible=shown;tiles.push(tile);strands+=N;
  }
  // A patch at a time, so the page never stops for long.
- const ready=(async()=>{for(const t of todo){if(gone)return carpet;lay(t);await new Promise(r=>setTimeout(r))}cloth.visible=shown;return carpet})();
- const carpet={tiles,cloth,notes,ready,area,get strands(){return strands},
+ const carpet={tiles,cloth,notes,area,lighting:light?.controls,get strands(){return strands},
+  get complete(){return complete&&!gone},
   get visible(){return shown},set visible(v){shown=v;cloth.visible=v;for(const t of tiles)t.visible=v},
-  dispose(){gone=true;for(const t of tiles.splice(0))t.dispose();cloth.removeFromParent();cloth.material.dispose();patch.geometry.dispose()}};
+  dispose(){if(gone)return;gone=true;detach?.();light?.dispose();for(const t of tiles.splice(0))t.dispose();cloth.removeFromParent();cloth.material.dispose();patch.geometry.dispose()}};
+ carpet.ready=(async()=>{
+  try{
+   for(const t of todo){if(gone)return carpet;lay(t);await new Promise(r=>setTimeout(r))}
+   if(!gone){cloth.visible=shown;complete=true}
+   return carpet;
+  }catch(error){carpet.dispose();throw error}
+ })();
  return carpet;
 }

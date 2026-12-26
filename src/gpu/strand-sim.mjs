@@ -42,7 +42,14 @@ export function strandSim(G,around){
   put(LAYOUT.dim,dim.x,dim.y,dim.z,keep);
   put(LAYOUT.plane,...U.uPlane.value.toArray());
   f32.set((first?around.delta:I).elements,LAYOUT.delta*4);
-  for(let i=0;i<U.uSpheres.value;i++){put(LAYOUT.sphere+i,...U.uSphere.value[i].toArray());put(LAYOUT.sphereVel+i,...U.uSphereVel.value[i].toArray())}
+  for(let i=0;i<U.uSpheres.value;i++){
+   put(LAYOUT.sphere+i,...U.uSphere.value[i].toArray());
+   put(LAYOUT.sphereVel+i,...U.uSphereVel.value[i].toArray());
+   // A sheared tuft has a soft flat end. Only a small part of its width
+   // extends beyond the last point. Keep the shaft and explicit margins.
+   const tip=U.uThick.value*(o.style==='pile' && o.thick==null ? .30 : 1);
+   put(LAYOUT.sphereSpin+i,...U.uSphereSpin.value[i].toArray(),tip);
+  }
   for(let i=0;i<U.uBoxes.value;i++){
    put(LAYOUT.boxC+i,...U.uBoxC.value[i].toArray());put(LAYOUT.boxVel+i,...U.uBoxVel.value[i].toArray());put(LAYOUT.boxH+i,...U.uBoxH.value[i].toArray());
    const e=U.uBoxR.value[i].elements;for(let c=0;c<3;c++)put(LAYOUT.boxR+3*i+c,e[3*c],e[3*c+1],e[3*c+2]);

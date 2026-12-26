@@ -1,6 +1,7 @@
 // The carpets on the wall. Each says how it is made, in life: yarn, stitch, height. at(x,y,i): dye of tuft i at a place, metres from the middle.
 import {parkMap,LOOKS,KINDS,STEP} from './park-rug.mjs';
 import {grid,squares} from './designs.mjs';
+import {roundGrid} from './cut-pile.mjs';
 import {rnd,drift} from './orb.mjs';
 const WOOL='reflect-wool',ACRYLIC='red-heart-super-saver',get=async f=>new Uint8Array(await new Response((await fetch(f)).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 const mixed=(...c)=>(x,y,i)=>{let u=rnd(i,2,71),k=0;while(k<c.length-1&&u>c[k][1])u-=c[k++][1];return c[k][0]};
@@ -24,7 +25,7 @@ export const styles=[
  {id:'loop',name:'Loop pile',about:'Wool, 5 mm loops',make:async()=>({R:.1,layers:[{kind:'loop',yarn:WOOL,stitch:.0046,row:.0031,loop:.0145,fat:1.95,at:mixed(['#d9cdb6',.62],['#c0ae90',.22],['#8b7760',.11],['#5d5148',.05])}]})},
  {id:'chunky',name:'Chunky loop',about:'Four-strand wool, 13 mm loops',make:async()=>({R:.12,layers:[{kind:'loop',yarn:WOOL,stitch:.0112,row:.0064,loop:.034,fat:4.5,at:()=>'#2b7591'}]})},
  {id:'squares',name:'Cut pile',about:'Squares, acrylic, 13 mm',make:async()=>({R:.12,layers:[{yarn:ACRYLIC,stitch:.0031,mm:13,at:squares(.4)}]})},
- {id:'grid',name:'Shorn round',about:'Grid, acrylic, 11 mm',make:async()=>({R:.12,layers:[{yarn:ACRYLIC,stitch:.0031,mm:11,dome:.7,full:1.5,even:.8,at:grid}]})},
+ {id:'grid',name:'Shorn round',about:'Grid, acrylic, 11 mm',make:async()=>({R:.12,layers:[{yarn:ACRYLIC,stitch:.0031,mm:11,...roundGrid,at:grid}]})},
  {id:'cutloop',name:'Cut and loop',about:'Wool, 13 mm tufts over 5 mm loops',make:async()=>({R:.12,layers:[{yarn:WOOL,stitch:.0032,mm:13,where:diamond,at:()=>'#c8502e'},{kind:'loop',yarn:WOOL,stitch:.0046,row:.0031,loop:.0145,fat:1.95,where:(x,y)=>!diamond(x,y),light:.92,at:()=>'#eadfca'}]})},
  {id:'carved',name:'Carved',about:'Wool, shorn from 20 to 9 mm',make:async()=>({R:.12,layers:[{yarn:WOOL,stitch:.0032,mm:20,at:()=>'#f1e6d2',cut:(x,y)=>.45+.55*wave(x,y)**.7}]})},
  {id:'shag',name:'Shag',about:'Wool, 45 mm, loose enough to swing',make:async()=>({R:.12,under:.42,layers:[{kind:'shag',stitch:.0035,mm:45,at:mixed(['#c4452a',.6],['#d9683a',.25],['#9c2d22',.15])}]})},

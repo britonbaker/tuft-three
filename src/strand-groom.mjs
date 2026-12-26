@@ -413,10 +413,50 @@ export function grownElsewhere(options){
  const roots=new Float32Array(3*G.N),from=new Int32Array(G.N);G.roots.forEach((r,i)=>{roots.set(r.p,3*i);from[i]=r.from??-1});
  return {N:G.N,rest:G.rest,aux:G.aux,widths:G.widths,roots,from,longest:G.longest,reach:G.reach,bound:[...G.bound.min.toArray(),...G.bound.max.toArray()],sphere:[...G.rootSphere.center.toArray(),G.rootSphere.radius],level:crowdLevel(G)};
 }
-// What strands touch, in groom space, and how it moved since the last step.
+// Keep bounds for plain static collider geometry without writing into the
+// caller's geometry. Respect an authored bounding box if it has one.
+const localBounds=new WeakMap();
+function colliderBounds(g){
+ if(g.boundingBox)return g.boundingBox;
+ const p=g.attributes.position,version=p.isInterleavedBufferAttribute?p.data.version:p.version;
+ const saved=localBounds.get(g);
+ if(saved?.p===p&&saved.version===version)return saved.box;
+ const box=new THREE.Box3().setFromBufferAttribute(p);
+ localBounds.set(g,{box,p,version});return box;
+}
+// Read the same world-space shapes for the simulation and the carpet lighting.
+export function worldColliders(colliders){
+ const tmpP=new THREE.Vector3(),tmpQ=new THREE.Quaternion(),tmpS=new THREE.Vector3(),scale=new THREE.Vector3();
+ const sp=[],bx=[],fields=[];
+ for(const c of colliders){
+  if(c.isObject3D){
+   let parent=c;while(parent?.visible)parent=parent.parent;
+   if(parent)continue;
+   c.updateWorldMatrix(true,false);c.matrixWorld.decompose(tmpP,tmpQ,tmpS);
+   scale.set(Math.abs(tmpS.x),Math.abs(tmpS.y),Math.abs(tmpS.z));
+   const g=c.geometry,p=g?.parameters??{};
+   if(g?.type==='SphereGeometry')sp.push({object:c,c:tmpP.clone(),q:tmpQ.clone(),r:p.radius*Math.max(scale.x,scale.y,scale.z)});
+   else if(g?.type==='BoxGeometry'||g?.type==='RoundedBoxGeometry')bx.push({object:c,c:tmpP.clone(),q:tmpQ.clone(),h:new THREE.Vector3(p.width*scale.x/2,p.height*scale.y/2,p.depth*scale.z/2),
+    round:c.userData.round??(p.radius??0)*Math.min(scale.x,scale.y,scale.z)});
+   else if(g?.attributes.position){
+    const b=colliderBounds(g),ctr=b.getCenter(new THREE.Vector3()).multiply(tmpS).applyQuaternion(tmpQ).add(tmpP);
+    bx.push({object:c,c:ctr,q:tmpQ.clone(),h:b.getSize(new THREE.Vector3()).multiply(scale).multiplyScalar(.5),round:c.userData.round??0});
+   }
+  }else if(c.type==='field'){
+   c.object.updateWorldMatrix(true,false);
+   fields.push({texture:c.texture,unit:c.unit,to:c.object.matrixWorld.clone()});
+  }else if(c.type==='sphere')sp.push({c:V(c.center.toArray?c.center.toArray():c.center),q:c.quaternion?.clone(),r:c.radius});
+  else if(c.type==='box')bx.push({c:V(c.center.toArray?c.center.toArray():c.center),q:c.quaternion?.clone?.()??new THREE.Quaternion(),
+   h:c.half?V(c.half.toArray?c.half.toArray():c.half):V((c.size.toArray?c.size.toArray():c.size)).multiplyScalar(.5),round:c.round??0});
+ }
+ if(sp.length>SPHERES||bx.length>BOXES)throw RangeError('Use at most '+SPHERES+' spheres and '+BOXES+' boxes');
+ if(fields.length>2)throw RangeError('Use at most 2 fields');
+ return {sp,bx,fields};
+}
 // U holds uniforms the way three's materials do; the caller hands them on.
 export function surroundings(scene,{o,U1,surface,frame,bound},group){
  const U={uSphere:{value:Array.from({length:SPHERES},()=>new THREE.Vector4())},uSphereVel:{value:Array.from({length:SPHERES},()=>new THREE.Vector3())},uSpheres:{value:0},
+  uSphereSpin:{value:Array.from({length:SPHERES},()=>new THREE.Vector3())},
   uBoxC:{value:Array.from({length:BOXES},()=>new THREE.Vector3())},uBoxVel:{value:Array.from({length:BOXES},()=>new THREE.Vector3())},
   uBoxR:{value:Array.from({length:BOXES},()=>new THREE.Matrix3())},uBoxH:{value:Array.from({length:BOXES},()=>new THREE.Vector4())},uBoxes:{value:0},
   uFields:{value:0},tFieldA:{value:noField()},tFieldB:{value:noField()},uFieldIn:{value:[new THREE.Matrix4(),new THREE.Matrix4()]},uFieldWas:{value:[new THREE.Matrix4(),new THREE.Matrix4()]},
@@ -426,31 +466,10 @@ export function surroundings(scene,{o,U1,surface,frame,bound},group){
  const tmpP=new THREE.Vector3(),tmpQ=new THREE.Quaternion(),tmpS=new THREE.Vector3(),inv=new THREE.Matrix4(),invQ=new THREE.Quaternion();
  const groomFrame=new THREE.Matrix4(),lastFrame=new THREE.Matrix4().copy(frame),delta=new THREE.Matrix4();
  function gather(){
-  const sp=[],bx=[],fields=[];
-  for(const c of o.colliders){
-   if(c.isObject3D){
-    if(!c.visible)continue;
-    c.updateWorldMatrix(true,false);c.matrixWorld.decompose(tmpP,tmpQ,tmpS);
-    const g=c.geometry,p=g?.parameters??{};
-    if(g?.type==='SphereGeometry')sp.push({c:tmpP.clone(),r:p.radius*Math.max(tmpS.x,tmpS.y,tmpS.z)});
-    else if(g?.type==='BoxGeometry'||g?.type==='RoundedBoxGeometry')bx.push({c:tmpP.clone(),q:tmpQ.clone(),h:new THREE.Vector3(p.width*tmpS.x/2,p.height*tmpS.y/2,p.depth*tmpS.z/2),
-     round:c.userData.round??(p.radius??0)*Math.min(tmpS.x,tmpS.y,tmpS.z)});
-    else if(g){
-     if(!g.boundingBox)g.computeBoundingBox();
-     const b=g.boundingBox,ctr=b.getCenter(new THREE.Vector3()).multiply(tmpS).applyQuaternion(tmpQ).add(tmpP);
-     bx.push({c:ctr,q:tmpQ.clone(),h:b.getSize(new THREE.Vector3()).multiply(tmpS).multiplyScalar(.5),round:c.userData.round??0});
-    }
-   }else if(c.type==='field'){
-    c.object.updateWorldMatrix(true,false);
-    fields.push({texture:c.texture,unit:c.unit,to:c.object.matrixWorld.clone().premultiply(inv)});
-   }else if(c.type==='sphere')sp.push({c:V(c.center.toArray?c.center.toArray():c.center),r:c.radius});
-   else if(c.type==='box')bx.push({c:V(c.center.toArray?c.center.toArray():c.center),q:c.quaternion?.clone?.()??new THREE.Quaternion(),
-    h:c.half?V(c.half.toArray?c.half.toArray():c.half):V((c.size.toArray?c.size.toArray():c.size)).multiplyScalar(.5),round:c.round??0});
-  }
-  if(sp.length>SPHERES||bx.length>BOXES)throw RangeError('Use at most '+SPHERES+' spheres and '+BOXES+' boxes');
-  if(fields.length>2)throw RangeError('Use at most 2 fields');
+  const {sp,bx,fields}=worldColliders(o.colliders);
+  for(const f of fields)f.to.premultiply(inv);
   // Into groom space.
-  for(const s of sp){s.c.applyMatrix4(inv);s.r/=U1}
+  for(const s of sp){s.c.applyMatrix4(inv);s.q?.premultiply(invQ);s.r/=U1}
   for(const b of bx){b.c.applyMatrix4(inv);b.q.premultiply(invQ);b.h.divideScalar(U1);b.round/=U1}
   return {spheres:sp,boxes:bx,fields};
  }
@@ -458,8 +477,18 @@ export function surroundings(scene,{o,U1,surface,frame,bound},group){
  function setColliders(f,n){
   U.uSpheres.value=now.spheres.length;U.uBoxes.value=now.boxes.length;
   now.spheres.forEach((s,i)=>{
-   const was=then.spheres[i]??s,c=tmpP.copy(was.c).lerp(s.c,f);
+   const prior=then.spheres[i],was=prior&&prior.object===s.object?prior:s,c=tmpP.copy(was.c).lerp(s.c,f);
    U.uSphere.value[i].set(c.x,c.y,c.z,s.r);U.uSphereVel.value[i].copy(s.c).sub(was.c).multiplyScalar(1/n);
+   // Arc length per step around the shortest rotation axis, in groom
+   // space. At the bottom of a rolling sphere this cancels translation.
+   const spin=U.uSphereSpin.value[i].set(0,0,0);
+   if(was.q&&s.q&&was!==s){
+    const dq=tmpQ.copy(was.q).invert().premultiply(s.q).normalize();
+    spin.set(dq.x,dq.y,dq.z);
+    const sn=spin.length();
+    if(sn>1e-9)spin.multiplyScalar((dq.w<0?-2:2)*Math.atan2(sn,Math.abs(dq.w))*s.r/(sn*n));
+    else spin.set(0,0,0);
+   }
   });
   now.boxes.forEach((b,i)=>{
    const was=then.boxes[i]??b;
@@ -487,7 +516,10 @@ export function surroundings(scene,{o,U1,surface,frame,bound},group){
  const near_=bound.clone().expandByScalar(.01),ballAt=new THREE.Sphere();
  function calm(f){
   const at=[...(o.inertia===0?[]:groomFrame.elements),o.gravity,o.floor??'',o.collide,o.colliders.length],r4=v=>Math.round(v*2e4);
-  for(const s of f.spheres)if(near_.intersectsSphere(ballAt.set(s.c,s.r)))at.push(s.c.x,s.c.y,s.c.z,s.r);
+  for(const s of f.spheres)if(near_.intersectsSphere(ballAt.set(s.c,s.r))){
+   at.push(s.c.x,s.c.y,s.c.z,s.r);
+   if(s.q)at.push(s.q.x,s.q.y,s.q.z,s.q.w);
+  }
   for(const b of f.boxes)if(near_.intersectsSphere(ballAt.set(b.c,b.h.length())))at.push(b.c.x,b.c.y,b.c.z,b.q.x,b.q.y,b.q.z,b.q.w,b.h.x,b.h.y,b.h.z);
   for(const v of f.fields)at.push(...v.to.elements);
   const key=at.map(v=>typeof v==='number'?r4(v):v).join();
@@ -516,8 +548,9 @@ export function surroundings(scene,{o,U1,surface,frame,bound},group){
    then.spheres=now.spheres;then.boxes=now.boxes;then.fields=now.fields;
    // Colliders of the last frame, moved into this frame's groom space.
    const back=lastFrame.clone().premultiply(inv);
-   then.spheres=then.spheres.map(s=>({...s,c:s.c.clone().applyMatrix4(back)}));
-   then.boxes=then.boxes.map(b=>({...b,c:b.c.clone().applyMatrix4(back),q:b.q.clone().premultiply(new THREE.Quaternion().setFromRotationMatrix(back))}));
+   const turn=new THREE.Quaternion().setFromRotationMatrix(back);
+   then.spheres=then.spheres.map(s=>({...s,c:s.c.clone().applyMatrix4(back),q:s.q?.clone().premultiply(turn)}));
+   then.boxes=then.boxes.map(b=>({...b,c:b.c.clone().applyMatrix4(back),q:b.q.clone().premultiply(turn)}));
    then.fields=then.fields.map(v=>({...v,to:v.to.clone().premultiply(back)}));
    now.spheres=fresh.spheres;now.boxes=fresh.boxes;now.fields=fresh.fields;
    lastFrame.copy(groomFrame);
