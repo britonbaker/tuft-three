@@ -1,6 +1,6 @@
 // The carpets on the wall. Each says how it is made, in life: yarn, stitch, height. at(x,y,i): dye of tuft i at a place, metres from the middle.
 import {parkMap,LOOKS,KINDS,STEP} from './park-rug.mjs';
-import GRID from './grid.json';
+import {grid,squares} from './designs.mjs';
 import {rnd,drift} from './orb.mjs';
 const WOOL='reflect-wool',ACRYLIC='red-heart-super-saver',get=async f=>new Uint8Array(await new Response((await fetch(f)).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 const mixed=(...c)=>(x,y,i)=>{let u=rnd(i,2,71),k=0;while(k<c.length-1&&u>c[k][1])u-=c[k++][1];return c[k][0]};
@@ -15,7 +15,6 @@ const knots=(file,{R,stitch,...L})=>async()=>{const raw=await get('assets/carpet
   for(let j=Math.floor(b-half);j<=Math.floor(b+half);j++)for(let i=Math.floor(a-half);i<=Math.floor(a+half);i++)if(i>=0&&j>=0&&i<w&&j<h){const q=at[j*w+i];for(let k=0;k<3;k++)v[k]+=dye[3*q+k]**2;m++}
   return '#'+v.map(q=>Math.round(Math.sqrt(q/m)).toString(16).padStart(2,'0')).join('')}}]}};
 const perInch=k=>.0254/Math.sqrt(k);
-const SQUARES=[[.4,'#e8202a'],[.329,'#4a1a33'],[.274,'#8e69c8'],[.214,'#2c4569'],[.152,'#0b3ea8'],[.06,'#4eabd3']];
 const heart=(x,y)=>{x/=.085;y=y/.085+.12;const a=x*x+y*y-1;return a*a*a-x*x*y*y*y};
 // The order tufts go in: round the heart just inside its line, then down in rows, there and back, the pink a little behind the red.
 const sew=(x,y,s)=>{const red=heart(x,y)<0,row=Math.floor((s+.0022*drift(x/.03,y/.09,41))/.0032),along=(row%2?1:-1)*x*.004;if(red&&(heart(x*1.05,y*1.05+.0005)>=0))return -9+Math.atan2(x,y+.01)/10;return -(row*.0032)+along+(red?0:.022)};
@@ -24,8 +23,8 @@ const wave=(x,y)=>{const r=y+.016*Math.sin(x*42);return .5+.5*Math.cos(r*2*Math.
 export const styles=[
  {id:'loop',name:'Loop pile',about:'Wool, 5 mm loops',make:async()=>({R:.1,layers:[{kind:'loop',yarn:WOOL,stitch:.0046,row:.0031,loop:.0145,fat:1.95,at:mixed(['#d9cdb6',.62],['#c0ae90',.22],['#8b7760',.11],['#5d5148',.05])}]})},
  {id:'chunky',name:'Chunky loop',about:'Four-strand wool, 13 mm loops',make:async()=>({R:.12,layers:[{kind:'loop',yarn:WOOL,stitch:.0112,row:.0064,loop:.034,fat:4.5,at:()=>'#2b7591'}]})},
- {id:'squares',name:'Cut pile',about:'Squares, acrylic, 13 mm',make:async()=>({R:.12,layers:[{yarn:ACRYLIC,stitch:.0031,mm:13,at:(x,y)=>{const r=2*Math.max(Math.abs(x),Math.abs(y));let c=SQUARES[0][1];for(const [s,q] of SQUARES)if(r<s)c=q;return c}}]})},
- {id:'grid',name:'Shorn round',about:'Grid, acrylic, 11 mm',make:async()=>{const m=GRID,Y=['#10143c','#0b3ea8','#371c62','#671261','#ac3a45'],W=.934,H=.574;return {R:.12,layers:[{yarn:ACRYLIC,stitch:.0031,mm:11,dome:.7,full:1.5,even:.8,at:(x,y)=>Y[+m.rows[Math.max(0,Math.min(m.H-1,Math.floor((.5-y/H)*m.H)))][Math.max(0,Math.min(m.W-1,Math.floor((x/W+.5)*m.W)))]]}]}}},
+ {id:'squares',name:'Cut pile',about:'Squares, acrylic, 13 mm',make:async()=>({R:.12,layers:[{yarn:ACRYLIC,stitch:.0031,mm:13,at:squares(.4)}]})},
+ {id:'grid',name:'Shorn round',about:'Grid, acrylic, 11 mm',make:async()=>({R:.12,layers:[{yarn:ACRYLIC,stitch:.0031,mm:11,dome:.7,full:1.5,even:.8,at:grid}]})},
  {id:'cutloop',name:'Cut and loop',about:'Wool, 13 mm tufts over 5 mm loops',make:async()=>({R:.12,layers:[{yarn:WOOL,stitch:.0032,mm:13,where:diamond,at:()=>'#c8502e'},{kind:'loop',yarn:WOOL,stitch:.0046,row:.0031,loop:.0145,fat:1.95,where:(x,y)=>!diamond(x,y),light:.92,at:()=>'#eadfca'}]})},
  {id:'carved',name:'Carved',about:'Wool, shorn from 20 to 9 mm',make:async()=>({R:.12,layers:[{yarn:WOOL,stitch:.0032,mm:20,at:()=>'#f1e6d2',cut:(x,y)=>.45+.55*wave(x,y)**.7}]})},
  {id:'shag',name:'Shag',about:'Wool, 45 mm, loose enough to swing',make:async()=>({R:.12,under:.42,layers:[{kind:'shag',stitch:.0035,mm:45,at:mixed(['#c4452a',.6],['#d9683a',.25],['#9c2d22',.15])}]})},

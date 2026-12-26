@@ -23,6 +23,20 @@ const rug = addStrands(scene, {
 
 Render as you always do. The strands look after themselves. `rug.dispose()` takes them away.
 
+## Carpet a whole room
+
+```js
+import {addCarpet} from 'tuft-three'
+
+addCarpet(scene, {surface: floor, color: '#8f9a80', colliders: [sofaLeg, tableLeg, ball]})
+```
+
+`floor` is the floor mesh you already have: any flat shape, alcoves and holes included, facing up, with no uv needed. `color` can be a function of the place, `(x, y) => '#…'`, so a pattern runs from wall to wall. The room in the picture below is 14 m² and 1.37 million tufts at their real size.
+
+A floor over two million tufts gets a wider stitch of thicker yarn, so it still runs. `carpet.notes` says when.
+
+![A furnished room carpeted wall to wall with the Grid pattern](images/room.jpg)
+
 ## See it
 
 Needs a browser with WebGPU and Node 22 or later.
@@ -39,6 +53,7 @@ Then open http://localhost:8080.
 | Page | What it shows | Code |
 |---|---|---|
 | `/` | Thirteen carpets on balls. Drag to turn, click to come close, slide to change their size | [demo](demo) |
+| `/examples/room.html` | An L-shaped room, wall to wall: Grid, Squares, plain or shag | [room.mjs](examples/room.mjs) |
 | `/examples/rug.html` | A rug from a real yarn, pressed by a ball | [rug.mjs](examples/rug.mjs) |
 | `/examples/tuft.html` | Tuft your own: strands added one by one, in any colour | [tuft.mjs](examples/tuft.mjs) |
 | `/examples/braids.html` | Braids, twists and locs on a parted scalp | [braids.mjs](examples/braids.mjs) |
@@ -56,6 +71,7 @@ Then open http://localhost:8080.
 | You want | Do this |
 |---|---|
 | A cut pile rug | `...strandsOf(pileOf({yarn, stitch, mm}))` |
+| Carpet from wall to wall | `addCarpet(scene, {surface: floor, color})` |
 | Shag | `{preset: 'shag'}` |
 | Braids, twists or locs | `{preset: 'braids'}`, `'twists'`, `'locs'` or `'chunky'` |
 | Fur or loose hair | `{preset: 'fur'}` or `'hair'` |
@@ -92,12 +108,16 @@ Measured on an RTX 3080 Ti, 1280 by 800, screen capped at 120.
 | The rug | 52,677 | 120 |
 | Fur ball | 39,970 | 120 |
 | Head with braids, and its fine hair | 179 and 43,627 | 120 |
+| The room, wall to wall | 1,370,334 | 64 |
 | The page of thirteen balls | about 498,000 | 120 |
 
 The balls manage it by drawing about one a frame and turning its picture in between ([wall.mjs](demo/wall.mjs)).
 
 ## Not there yet
 
+- A whole carpeted room needs a good graphics card and about a gigabyte of its memory. Lower `most` for others: `addCarpet(scene, {surface, most: 4e5})`.
+- `addCarpet` is for level floors that stay put. For stairs use `addStrands`.
+- Its tufts take shadows but throw none, which keeps it fast. `shadows: true` turns them on.
 - Only tested in Chrome on Windows, on one graphics card. No phones yet.
 - Hair is braided, twisted or loose. No cornrows.
 - Braided rugs shimmer a little as they turn.

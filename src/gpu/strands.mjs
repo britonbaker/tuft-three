@@ -37,6 +37,8 @@ export function addStrands(scene,options={}){
   const coverage=o.coverage??(renderer.samples>0?'samples':'noise'),k=(o.shade??1)/sim.stats.rest;
   if(o.look==='rope'){rope=ropeDraw({G,sim,style:o.style,form:o.form,thread:o.thread,beads:o.beads,seed:o.seed,shadows:o.shadows,coverage,cuts:kept,tints});rope.shade(k*.62);group.add(rope.group);groom.rope=rope}
   else{hair=hairDraw({G,sim,specular:o.specular,through:o.through,coverage});hair.shade.set(k*.4,k*.25,o.rootShade??.55);group.add(hair.mesh);groom.hair=hair.mesh}
+  // The scene has worked out where everything is by now: place these for their first frame.
+  group.updateMatrixWorld(true);
   // Hair thinner than a pixel, on a layer of its own, so a pass that only
   // wants depth, normals or motion can leave it out.
   if(o.thinLayer!=null)group.traverse(m=>{if(m.isMesh&&(m===groom.hair||/fuzz|shell/.test(m.name)))m.layers.set(o.thinLayer)});

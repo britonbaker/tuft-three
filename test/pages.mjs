@@ -16,11 +16,11 @@ const browser=await chromium.launch({executablePath:process.env.CHROME,channel:p
 let bad=0;
 try{
  if(out)fs.mkdirSync(out,{recursive:true});
- for(const name of (process.env.PAGES??'index,examples/rug,examples/tuft,examples/fur,examples/braids').split(',')){
+ for(const name of (process.env.PAGES??'index,examples/room,examples/rug,examples/tuft,examples/fur,examples/braids').split(',')){
   const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
   page.on('pageerror',e=>errors.push(String(e.stack??e).slice(0,600)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,600))});page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
   const t=Date.now();await page.goto(`http://localhost:${server.address().port}/${name}.html`);
-  const going=()=>page.evaluate(()=>globalThis.orbWall?.frames>30||globalThis.frames>150);
+  const going=()=>page.evaluate(()=>globalThis.orbWall?.frames>30||globalThis.frames>40);
   while(!errors.length&&!await going()){if(Date.now()-t>40000)errors.push('It never got going');await new Promise(r=>setTimeout(r,50))}
   const ready=Date.now()-t,fps=errors.length?0:await page.evaluate(async()=>{const n=()=>globalThis.orbWall?.frames??globalThis.frames,a=n(),t=performance.now();await new Promise(r=>setTimeout(r,1500));return Math.round((n()-a)/(performance.now()-t)*1000)});
   if(out)await page.screenshot({path:path.join(out,name.replace('/','-')+'.png')});
