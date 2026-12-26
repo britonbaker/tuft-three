@@ -2,16 +2,16 @@
 
 Grow rugs, yarn, braids and fur on three.js meshes. Tuft runs on WebGPU. Individual strands bend under a rolling ball, pick up colour from nearby objects and spring back when the weight lifts.
 
-[npm](https://www.npmjs.com/package/tuft-three) · [Source and examples](https://github.com/britonbaker/tuft-three) · [Downloads](https://github.com/britonbaker/tuft-three/releases/latest)
+[Try the examples](https://github.com/britonbaker/tuft-three/releases/download/v0.1.2/Tuft-examples-0.1.2.zip) · [Watch the film](https://github.com/britonbaker/tuft-three/releases/download/v0.1.2/Tuft-0.1.2.mp4) · [Releases](https://github.com/britonbaker/tuft-three/releases/latest)
 
 ![Tufted carpets on spheres, including loop pile, cut pile, shag and a half-finished heart](https://raw.githubusercontent.com/britonbaker/tuft-three/main/images/orbs.jpg)
 
 ## Install
 
-Use three.js 0.188.x and a `WebGPURenderer` from `three/webgpu`. If your app already has a compatible copy of three.js, run `npm install tuft-three`. For a new project, install both together.
+Use three.js 0.188.x and a `WebGPURenderer` from `three/webgpu`. Install the packaged build directly from the [0.1.2 release](https://github.com/britonbaker/tuft-three/releases/tag/v0.1.2). If your app already uses three.js 0.188.x, omit `three@0.188.0`.
 
 ```sh
-npm install tuft-three three@0.188.0
+npm install https://github.com/britonbaker/tuft-three/releases/download/v0.1.2/tuft-three-0.1.2.tgz three@0.188.0
 ```
 
 The package uses ES modules. It includes TypeScript declarations for the library and the optional camera. In a TypeScript app, use matching `@types/three@0.188.0`. For TypeScript 5.9, add `@webgpu/types` to your dev dependencies and include it in your compiler's `types` list alongside any existing entries. TypeScript 6 includes the needed browser type.
