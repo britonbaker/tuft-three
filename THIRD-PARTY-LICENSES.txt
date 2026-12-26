@@ -1,0 +1,29 @@
+The library in src/ is our own work under the MIT License (LICENSE). It needs
+three.js (MIT), which you install yourself.
+
+The demo and the examples also carry these, each under its own terms:
+
+examples/head/bust-mesh.mjs
+  Baked from the GNM Body template, Copyright Google LLC, Apache License 2.0.
+  https://github.com/google/GNM
+  Changed: cropped to a bust, cuts closed. Licence: examples/head/bust-mesh.LICENSE
+
+demo/assets/AlloVariable.woff2
+  Allo, SIL Open Font License 1.1. Licence: demo/assets/OFL.txt
+
+demo/assets/park-2.bin
+  Drawn from map data (c) OpenStreetMap contributors, made available under the
+  Open Database License 1.0, and shared under the same licence.
+  https://www.openstreetmap.org/copyright
+  https://opendatacommons.org/licenses/odbl/1-0/
+
+demo/assets/carpet-landscapes.bin, carpet-fame.bin
+  Knot charts made from photographs by The Metropolitan Museum of Art, public
+  domain. The carpets are in the Louvre.
+
+demo/assets/carpet-ardabil.bin
+  Knot chart made from the Google Art Project photograph of the Ardabil carpet,
+  public domain, by way of Wikimedia Commons.
+
+The rug designs Squares, Grid and the heart in demo/ are Baker Hill Design's.
+The MIT License covers the code that draws them, not the designs.

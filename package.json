@@ -1,0 +1,29 @@
+{
+  "name": "tuft-three",
+  "version": "0.1.0",
+  "description": "Rugs, yarn, braids and fur for three.js, strand by strand. Runs on WebGPU.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Briton Baker",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": ["src", "AGENTS.md", "THIRD-PARTY-LICENSES.txt"],
+  "sideEffects": false,
+  "scripts": {
+    "start": "node scripts/build.mjs --serve",
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/pack.test.mjs && node test/spec.mjs",
+    "test:gpu": "node scripts/build.mjs && node test/pages.mjs"
+  },
+  "peerDependencies": {
+    "three": ">=0.188.0 <0.189.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.49.0",
+    "three": "^0.188.0"
+  },
+  "keywords": ["three", "threejs", "webgpu", "tsl", "wgsl", "carpet", "rug", "yarn", "fur", "hair", "braids", "strands"]
+}
