@@ -6943,7 +6943,7 @@ function sewing(groom, material, L, R, { group, size, room }) {
     }
   };
 }
-function orb(scene, carpet, { R = carpet.R ?? 0.12, light = 1, grown, room, cacheYarn = false, auto = false, coverage = "samples", position, orientation, unit } = {}) {
+function orb(scene, carpet, { R = carpet.R ?? 0.12, light = 1, grown, room, cacheYarn = false, auto = false, coverage = "samples", position, orientation, unit, precompile = false } = {}) {
   const { size: framed, pile: pile2 } = sizeOf(carpet, R), size = unit === void 0 ? framed : R * unit, group = new THREE17.Group();
   if (position) group.position.copy(position);
   if (orientation) group.quaternion.copy(orientation);
@@ -6979,6 +6979,7 @@ function orb(scene, carpet, { R = carpet.R ?? 0.12, light = 1, grown, room, cach
   group.updateMatrixWorld(true);
   const grooms = layers.map((L2, i) => {
     const [r, o] = plan(L2, R, carpet.fit && carpet.R, light, !!grown);
+    if (precompile) o.voxels = 4096;
     if (cacheYarn && L2.paired) o.form.gpu.sampleProfile = true;
     return addStrands(scene, { ...o, auto, coverage, room: room && L2.ground ? (m) => room(m, L2.ground, vec36(new THREE17.Color(L2.at(Math.PI * R, 0, 0, 1)))) : room, surface: ball, unit: size / r, colliders: ["shag", "hair"].includes(L2.kind) ? [solid] : [], grown: grown?.[i] });
   });
