@@ -1,0 +1,63 @@
+# Fiber · Three.js material library
+
+The gallery URL's focus is a material id. Keep the included license notices. Designs and charts have separate terms in THIRD-PARTY-LICENSES.txt. Read materials.json for supported ids, module paths, placements, defaults and control ranges. Use the named material module. It includes its chart, the matching Tuft renderer, automatic detail and yarn light scattering. The only runtime dependency is the host's Three.js r188 (three@0.188.0). No separate tuft-three install or model download is required.
+
+1. Check for Three.js r188 and WebGPU. Use the application's WebGPURenderer from three/webgpu. Keep its camera, lights, tone mapping, render loop and geometry. Report an incompatible project before changing dependencies. Other renderers and the WebGL fallback are unsupported.
+2. Save materials/<id>.mjs next to your code. Keep the notices. Use the gallery link's target or the first placement listed for the material. Use an existing surface only if requested. Ask if the intended mesh is ambiguous.
+3. Example for a floor. The variable floor is the application's static, horizontal, upward-facing mesh. Set sharedGalleryUrl to the complete viewer link.
+
+    import attach, { readSelection } from './grid.mjs'
+    const selection = readSelection(sharedGalleryUrl)
+    await renderer.init()
+    const sample = await attach(scene, { renderer, selection, surface: floor })
+    await sample.ready
+
+4. Save the handle. Verify a rendered frame, scale and lighting, then call sample.dispose() when removing it. Use the host's actual loop. No replacement camera or room is needed.
+
+Placements
+
+- floor uses surface: floor. The scene stays lit by its own lamps. Use meter units or set unit to scene units per meter. The gallery's sunbeam, zoom, hand and lighting controls only affect the preview. Large floors may group stitches. Inspect the returned notes or grouped flag before claiming physical density.
+- rug includes a backing and fringe. Set selection.format to 'rug', omit surface and position sample.group. Persian garden uses its chosen fiber, kpsi, mm and variation. When fitted to a floor use the repeat instead of a bordered rug.
+- Every carpet takes selection.fiber: wool, cotton, acrylic, nylon, polyester or silk. Leave it out for the original yarn. Hair has none. Nylon, polyester and silk are typical yarns and not products.
+- mesh uses surface: mesh. Use matching colliders or floor height for loose ends. Hair has its own directional shader. Long wool uses two ends per knot.
+- orb omits surface. Keep selection.format set to 'orb'. Diameter sets the backing size in meters.
+- A downloaded custom module already contains the tuned selection. Use its header example without a selection override.
+- The yarn shader looks up a precomputed table from a fitted light-scattering network. A host needs actual lighting. This is a live strand material. The host supplies the camera and any contact objects.
+- The gallery and both text guides can be used without WebGPU. Only the live preview and scene integration need it. Blender export from a live view is a still pose.
+
+Materials
+
+- pdx — Portland Airport · floor, orb · materials/pdx.mjs
+- persian — Persian garden · floor, rug, orb · materials/persian.mjs
+- overlook — Overlook Hotel · floor, orb · materials/overlook.mjs
+- long — Extra-long yarn · mesh, orb · materials/long.mjs
+- sid — Sid’s bedroom · floor, orb · materials/sid.mjs
+- sunset — Sunset shag · floor, orb · materials/sunset.mjs
+- hair — Chestnut hair · mesh, orb · materials/hair.mjs
+- marquis — Marriott Marquis · floor, orb · materials/marquis.mjs
+- dude — The Dude’s rug · floor, orb · materials/dude.mjs
+- jungle — Jungle Room · floor, orb · materials/jungle.mjs
+- lodge — Red Room · floor, orb · materials/lodge.mjs
+- budapest — Grand Budapest · floor, orb · materials/budapest.mjs
+- clouds — Andy’s clouds · floor, orb · materials/clouds.mjs
+- monica — Monica’s rug · floor, orb · materials/monica.mjs
+- arcade — Midnight arcade · floor, orb · materials/arcade.mjs
+- daisy — Flower power · floor, orb · materials/daisy.mjs
+- diner — Cherry soda · floor, orb · materials/diner.mjs
+- beni — Beni Ourain · floor, orb · materials/beni.mjs
+- pazyryk — Pazyryk · floor, orb · materials/pazyryk.mjs
+- tianjin — Tianjin · floor, orb · materials/tianjin.mjs
+- shag — Rust shag · floor, orb · materials/shag.mjs
+- loop — Loop pile · floor, orb · materials/loop.mjs
+- chunky — Chunky loop · floor, orb · materials/chunky.mjs
+- squares — Cut pile · floor, orb · materials/squares.mjs
+- grid — Sheared grid · floor, orb · materials/grid.mjs
+- cutloop — Cut and loop · floor, orb · materials/cutloop.mjs
+- carved — Carved · floor, orb · materials/carved.mjs
+- heart — Half tufted · orb · materials/heart.mjs
+- park — Many heights · floor, orb · materials/park.mjs
+- landscapes — Hand knotted, Louvre, 1680 · rug, orb · materials/landscapes.mjs
+- fame — Hand knotted, Louvre, 1668–77 · rug, orb · materials/fame.mjs
+- ardabil — Hand knotted, Ardabil, 1539–40 · rug, orb · materials/ardabil.mjs
+- braided — Braided · orb · materials/braided.mjs
+- picture — Your picture · rug, floor, orb · materials/picture.mjs

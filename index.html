@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiber · Interactive materials for Three.js</title>
+<link rel="preload" href="assets/AlloUI.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="alternate" type="text/plain" title="Fiber material guide for agents" href="llms.txt">
+<meta name="description" content="Explore live yarn, carpet and rug materials. Save a ready-to-use Three.js module with WebGPU fiber shading.">
+<style>
+@font-face{font-family:Allo;src:url(assets/AlloUI.woff2);font-weight:400 750;font-display:swap}
+:root{
+ --text:400;--medium:550;--semibold:600;--wordmark:720;
+ --small:.75rem;--caption:.8125rem;--control:.875rem;--heading:1.125rem;
+}
+html{background:#fff}
+/* All the balls share one screen. The credits are a short scroll below.
+   Balls fly past the toolbars, so nothing may clip them on the way. */
+#shelf{flex:1 1 0;min-height:0;overflow:auto;overflow-anchor:none;scrollbar-width:none;position:relative;z-index:1}
+.moving #shelf,.close #shelf{overflow:visible}
+.together.close:not(.moving) #shelf{overflow:clip}
+.close #shelf{pointer-events:none}
+.close:not(.moving) #wall .tile:not(.hero)>*,.close #wall .take,.close .label{display:none}
+#dock{display:contents}
+body:not(.close) #size{display:none}
+body{margin:0;height:100dvh;overflow:hidden;display:flex;flex-direction:column;font:var(--text) 1rem/1.5 Allo,system-ui;color:#1c1917}
+button,input{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button:focus-visible,input:focus-visible{outline:2px solid #9c5848;outline-offset:3px}
+svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;position:relative}
+.moving #stage canvas{z-index:2}
+body:not(.close) #stage canvas{pointer-events:none}
+#sunroom{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .68s ease-in-out;background:#fffaf4}
+[data-light=window]:not(.flat) #sunroom{opacity:1}
+#scene{position:absolute!important;inset:0;width:100%;height:100%;pointer-events:none!important;z-index:auto!important;opacity:0;transition:opacity .3s}
+.together #scene{opacity:1}.flat #scene{visibility:hidden}.together .swatch{display:none}
+[data-light=window]:not(.flat) #ribbon{background:#fffaf4}
+@media(prefers-reduced-motion:reduce){#sunroom{transition:none}}
+#preparing{position:fixed;z-index:2;bottom:150px;left:50%;translate:-50% 0;pointer-events:none;font-size:var(--caption);color:#67615d;animation:arrive .3s .95s both}
+#preparing span{display:block;background:#fffe;padding:5px 12px;border-radius:24px;white-space:nowrap;box-shadow:0 1px 5px #231d150d}
+@keyframes arrive{from{opacity:0}}
+@keyframes leave{to{opacity:0}}
+.close :is(#back,#subject,#touchTools,#detail,#bench,#size),.close .step,body:not(.close) :is(#sets,.brand){animation:arrive .42s .16s both}
+#ribbon{position:relative;flex:none;z-index:2;background:#fff;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:76px;padding:0 clamp(22px,3.3vw,80px)}
+.brand{font-weight:var(--wordmark);font-size:1.75rem;line-height:1.1;letter-spacing:-.048em}
+#actions{display:flex;justify-self:end;align-items:center;gap:12px;grid-column:3}
+.switch,.pill,.step{display:flex;align-items:center;justify-content:center;border-radius:99px;color:#5c5651;background:#f3f2f0}
+.switch{padding:3px;gap:2px}
+.switch button,.pill,.step{display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:0 14px;white-space:nowrap;font-size:var(--control);line-height:1.286;font-weight:var(--medium);border-radius:99px;transition:background .16s,color .16s}
+.switch button:hover,.pill:hover,.step:hover{background:#e8e5e2;color:#171614}
+#sets{justify-self:center;grid-column:2}
+#sets span{font-size:var(--small);opacity:.9;font-variant-numeric:tabular-nums}
+#sets [aria-pressed=true],#detail[aria-pressed=true]{background:#211d1b;color:white}
+#lights [aria-pressed=true]{background:#fff;color:#211d1b;box-shadow:0 1px 4px #2a211818}
+#detail[aria-pressed=true] .plus{display:none}
+.pill{padding:0 16px;height:40px;color:#211d1b}
+#back{justify-self:start}
+.step{position:fixed;z-index:3;top:50%;width:44px;height:44px;padding:0;transform:translateY(-50%);background:#f3f2f0ed;color:#211d1b}
+#previous{left:24px}#next{right:24px}
+#subject{grid-column:2;grid-row:1;min-width:0;text-align:center;text-wrap:balance;display:grid;justify-items:center;gap:1px}
+#subject strong{font-size:var(--heading);font-weight:var(--semibold);line-height:1.22;letter-spacing:-.3px}
+#subject span{font-size:var(--control);line-height:1.43;color:#6b645e}
+#wall{position:relative}
+.tile{position:absolute;margin:0}
+.tile:has(.cell[hidden]):not(.leaving){visibility:hidden}
+.tile.leaving .cell[hidden]{display:block!important}
+.tile.hero{z-index:3}
+.moving .tile{will-change:transform}
+/* The hit area is the ball itself, with its yarn. */
+.cell{position:absolute;width:calc(.94*var(--pitch));aspect-ratio:1;translate:-50% -50%;border-radius:50%;cursor:pointer;touch-action:pan-y;user-select:none}
+.swatch{position:absolute;left:50%;top:50%;width:calc(1.12*var(--pitch));aspect-ratio:1;translate:-50% -50%;pointer-events:none}
+.label{position:absolute;left:50%;top:calc(100% + 2px);translate:-50% 0;display:grid;justify-items:center;padding:6px 14px 7px;border-radius:14px;background:#fff;color:#1c1917;box-shadow:0 6px 24px #2a18101f,0 1px 3px #2a181014;white-space:nowrap;pointer-events:none;opacity:0;transform:translateY(-3px);transition:opacity .14s,transform .14s ease-out}
+.low .label{top:auto;bottom:calc(100% + 2px);transform:translateY(3px)}
+.label b{font-size:var(--control);font-weight:var(--semibold);line-height:1.43;letter-spacing:-.1px}
+.label span{font-size:var(--small);line-height:1.4;color:#6b645e}
+.cell:focus-visible{outline-offset:0}
+.moving .cell{outline:none}
+@media(hover:hover){body:not(.moving,.close) .tile:hover{z-index:4}body:not(.moving,.close) .cell:hover .label{opacity:1;transform:none}}
+body:not(.moving,.close) .tile:has(:focus-visible){z-index:5}
+body:not(.moving,.close) .cell:focus-visible .label{opacity:1;transform:none}
+.close footer{visibility:hidden}
+.close .brand{display:none}
+.close #stage{touch-action:none}
+/* The centre track can shrink and wrap before the tools touch it. */
+.close #ribbon{box-sizing:border-box;position:fixed;inset:0 0 auto;grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr);column-gap:12px;padding-block:5px;background:#fff}
+footer{position:relative;padding:0 26px 26px;text-align:center;font-size:var(--caption);line-height:1.46;color:#6b645e}
+footer [data-hosted]{display:block;margin-bottom:9px}
+footer .credits{display:block;margin-top:9px;text-wrap:balance}
+footer a{color:#1c1917}
+#size{position:fixed;z-index:2;left:50%;bottom:24px;translate:-50% 0;display:grid;width:max-content;grid-template-columns:auto min(300px,32vw) auto;align-items:center;gap:0 16px;height:56px;padding:0 24px;border-radius:999px;background:#1c1917;color:#fff;font-size:var(--control);line-height:20px;box-shadow:0 8px 24px #1c191726}
+#bundled{position:absolute;left:50%;top:-29px;translate:-50% 0;border-radius:20px;padding:2px 9px;font-size:var(--small);line-height:1.4;white-space:nowrap;color:#54453b;background:#fffaf1ed;cursor:help}
+#size label{font-weight:var(--semibold);white-space:nowrap}
+#size>input{width:100%;height:24px;margin:0;accent-color:#fff;cursor:pointer}
+#size output{min-width:150px;color:#e1dcd7;white-space:nowrap;font-size:var(--caption);font-weight:var(--medium);font-variant-numeric:tabular-nums;line-height:1.385}
+#size button{position:absolute;white-space:nowrap;left:100%;margin-left:8px;height:40px;padding:0 16px;border-radius:999px;background:#f0edea;color:#1c1917;font-weight:var(--semibold)}
+#no{margin:4px auto 12px;text-align:center;color:#645c56;padding:0 16px;font-size:var(--control)}
+body:has(#no:not([hidden])) #wall .take{display:none}
+body:has(#no:not([hidden])) #wall .cell{cursor:pointer}
+@media(max-width:1030px){
+ #lights button{padding:0 10px}
+ #lights button span{display:none}
+ #ribbon{padding:0 20px}
+}
+@media(max-width:780px){
+ #size{grid-template-columns:1fr auto;height:auto;padding:11px 20px;width:min(430px, calc(100vw - 72px));border-radius:24px;bottom:14px;gap:3px 6px}
+ #size>input{grid-column:1/-1;grid-row:2}
+ #size output{min-width:max-content;text-align:right}
+ #detail{padding:0;width:40px}
+ #detail span{display:none}
+ .step{width:38px;height:38px}
+ #previous{left:12px}#next{right:12px}
+}
+@media(max-width:635px){
+ .close #ribbon{grid-template-columns:max-content 1fr max-content;grid-template-rows:minmax(58px,auto) auto;padding:0 10px 6px;min-height:108px;column-gap:0}
+ .close #subject{grid-row:2;grid-column:1/-1;justify-self:center;max-width:calc(100vw - 108px)}
+ #actions{grid-row:1;gap:6px}
+ #lights button{min-height:31px;padding:0 9px}
+ .step{top:83px;z-index:4}
+ .brand{font-size:1.5625rem}
+ #size{font-size:var(--caption)}
+ #back{padding:0 13px;gap:4px}
+}
+@media(max-width:380px){
+ #ribbon{padding:0 10px}
+ #lights button span{display:none}
+ #size{padding:10px 14px;width:calc(100vw - 50px)}
+}
+@media(max-height:560px) and (min-width:636px){
+ #ribbon{min-height:52px}
+ #size{bottom:10px;height:44px;padding-top:5px;padding-bottom:5px}
+}
+@media(max-width:817px){
+ #subject strong{font-size:1.0625rem;line-height:1.235}
+ #subject span{font-size:var(--caption);line-height:1.385}
+}
+.brand small{display:inline-block;margin-left:12px;font-size:var(--control);font-weight:var(--medium);letter-spacing:-.25px;color:#726a65;vertical-align:3px}
+@media(max-width:840px){.brand small{display:none}}
+#left{grid-column:1;grid-row:1;display:flex;align-items:center;gap:10px;justify-self:start}
+#touchTools{display:flex;gap:6px;align-items:center}
+#touchTools button{padding:0 13px;min-width:40px}
+#touchTools button[aria-pressed=true]{background:#eae5df;color:#281c12}
+#stage canvas#measurePressure{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#touchTools #measureHand{padding:0}
+#touchTools #measureHand[aria-pressed=true],#touchTools #pluck[aria-pressed=true]{background:#211d1b;color:#fff}
+#touchTools button:disabled{opacity:.48;cursor:default}
+#touchTools button[aria-pressed=false] svg{color:#817871}
+#touchTools #hand[aria-pressed=false] .slash{display:inline}
+#hand .slash{display:none}
+#hand[aria-pressed=true] svg{fill:#fff9}
+.cell.touching,.close #stage.touching{cursor:grab}
+.cell.gripping,.close #stage.gripping{cursor:grabbing}
+#size label svg{display:none;width:15px;height:15px}
+.close #size label{display:flex;align-items:center;gap:5px}
+.close #size label svg{display:block}
+@media(max-width:1250px){
+ #lights button{padding:0 10px}
+ #lights button span{display:none}
+}
+@media(max-width:980px){
+ #actions{gap:6px}
+ #left{gap:6px}
+ #back{padding:0 12px}
+ #detail{padding:0;width:40px}
+ #detail span{display:none}
+}
+@media(max-width:817px){
+ .close #ribbon{padding-inline:10px;column-gap:8px}
+ #left{gap:4px}
+ #touchTools{gap:4px}
+ #lights button{padding:0 7px}
+ #touchTools button,#detail{min-width:34px;width:34px;height:36px}
+}
+@media(max-width:635px){
+ #actions{grid-row:1;grid-column:2/-1}
+ .close #lights button span{display:none}
+ #lights button span{font-size:var(--caption)}
+ #back{padding:0 10px;gap:4px}
+ #size label svg,.close #size label svg{display:none}
+}
+@media(max-width:1100px){#touchTools button span{display:none}#touchTools button{padding:0}}
+@media(max-width:386px){#touchTools button,#detail{min-width:30px;width:30px}#lights button{padding:0 5px}#back{font-size:var(--caption)}}
+@media(max-width:365px){
+ #left,#actions,#touchTools{gap:2px}
+ #back{padding:0 7px}
+ #back svg{display:none}
+ #lights button{padding:0 6px}
+ #lights button span{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}*{animation-duration:0s!important;animation-delay:0s!important}}
+
+/* The centre stays clear for the live material. The two compact tool
+   groups tuck above the size control on small screens. */
+#bench{position:fixed;z-index:3;bottom:32px;left:32px;right:32px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+#bench>*{pointer-events:auto}
+#surfaceChoice [aria-pressed=true],#tune[aria-expanded=true],#use{background:#211d1b;color:#fff}
+#surfaceChoice button{min-height:34px}
+#finish{display:flex;gap:7px;margin-left:auto}
+#finish button{min-height:40px;font-size:var(--control);line-height:1.43}
+#use:hover{background:#483c34}
+.close #size{grid-template-columns:auto min(16vw,218px) auto;gap:12px;padding:0 20px}
+.close #size button{bottom:calc(100% + 6px);left:auto;right:8px}
+.flat #stage{cursor:grab}
+.flat #stage.aiming{cursor:grabbing}
+.sheet{position:fixed;z-index:5;bottom:86px;right:28px;padding:20px;width:min(280px,calc(100vw - 68px));max-height:calc(100dvh - 220px);overflow:auto;overscroll-behavior:contain;border-radius:22px;border:1px solid #1c191714;background:#fff;box-shadow:0 15px 65px #1c19171f,0 2px 10px #1c191708;font-size:var(--control);line-height:1.45}
+.sheet h2{font-size:var(--heading);font-weight:var(--semibold);letter-spacing:-.35px;line-height:1.333;margin:0 36px 12px 0;text-wrap:balance}
+.sheet p{color:#6b645e;margin:6px 0 14px;text-wrap:pretty;font-size:var(--caption);line-height:1.46}
+.sheet .dismiss{position:absolute;right:13px;top:14px;width:36px;height:36px;min-height:36px;padding:0}
+.sheet p:last-child{margin:14px 0 0}
+.sheet .switch{padding:3px;margin:6px 0 14px}
+.sheet .switch button{flex:1;padding:0 10px}
+.sheet .yarns{display:grid;grid-template-columns:repeat(3,1fr);border-radius:20px}
+.sheet .yarns button{padding:0 6px}
+.sheet [aria-pressed=true]{background:#fff;color:#211d1b;box-shadow:0 1px 4px #2a211818}
+.sheet label{display:flex;flex-wrap:wrap;gap:0 6px;justify-content:space-between;align-items:center;margin-top:10px;font-weight:var(--medium)}
+.sheet output{font-size:var(--caption);line-height:1.46;color:#6b645e;font-weight:var(--text);font-variant-numeric:tabular-nums}
+.sheet input{width:100%;margin:2px 0 0;cursor:pointer;accent-color:#211d1b}
+.sheet input:focus-visible{outline-offset:-1px;border-radius:16px}
+.sheet .task{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;margin-top:8px;min-height:40px;background:#f3f2f0;color:#1c1917;border-radius:12px;font-weight:var(--medium)}
+.sheet .task.primary{background:#211d1b;color:#fff}
+.sheet .task:hover{background:#eae5df}
+.sheet .task.primary:hover{background:#483c34}
+.sheet .task:disabled{opacity:.55;cursor:progress}
+#manualCopy,#setupCode{font:var(--text) var(--caption)/1.46 ui-monospace,Consolas,monospace}
+#manualCopy{display:block;box-sizing:border-box;width:100%;height:9em;min-height:7em;margin-top:12px;border-radius:10px;border:1px solid #d5cdc5;padding:9px;resize:vertical}
+#result{color:#326143;font-weight:var(--medium);overflow-wrap:anywhere}
+#result:empty{display:none}
+/* Yarns as a list, the way a tufter lays out cones. */
+#yarnList{margin-top:16px}
+#yarnList .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+#yarnList h3{margin:0;font-size:var(--control);font-weight:var(--medium);line-height:1.43}
+#yarnList select{font:inherit;font-size:var(--small);color:#6b645e;border:0;background:#f3f2f0;border-radius:8px;padding:4px 6px;cursor:pointer}
+.rows{display:grid;gap:2px;margin:0 -8px}
+.row{display:grid;grid-template-columns:92px 1fr auto;align-items:center;gap:12px;width:100%;min-height:44px;padding:4px 8px;border-radius:12px;text-align:left}
+.row:hover,.row[aria-expanded=true]{background:#f6f4f1}
+.sheet .row[aria-expanded=true]{box-shadow:none}
+.row b{display:block;font-weight:var(--medium);font-size:var(--caption);line-height:1.3}
+.row small{font-size:var(--small);color:#6b645e;font-variant-numeric:tabular-nums}
+.row output{white-space:nowrap}
+.yarn{display:grid;place-items:center;height:34px}
+/* A plain bar of the dye until its photograph is ready. */
+.yarn:empty:before{content:"";width:84%;height:9px;border-radius:9px;background:var(--dye)}
+.yarn canvas{mix-blend-mode:multiply;display:block;width:92px;height:34px}
+.drawer{padding:6px 8px 12px}
+.cones{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.cones button{height:32px;border-radius:9px;overflow:hidden;background:#f6f4f1;display:grid;place-items:center}
+.cones button:hover{background:#ece8e3}
+.sheet .cones [aria-pressed=true]{background:#fff;box-shadow:0 0 0 2px #211d1b}
+.cones .yarn{pointer-events:none;place-content:center}
+.mixing{display:flex;gap:8px;margin-top:8px}
+#yarnList .mixing .pill{flex:1;margin:0;min-height:34px;height:34px;font-size:var(--caption);justify-content:center;cursor:pointer}
+#yarnList .mix{justify-content:center;gap:7px}
+#yarnList .mix input{display:block;flex:none;width:18px;height:18px;margin:0;padding:0;border:0;border-radius:50%;overflow:hidden;background:none}
+.mix input::-webkit-color-swatch-wrapper{padding:0}.mix input::-webkit-color-swatch{border:0}
+.mixing .pill:disabled{opacity:.5;cursor:default}
+#parameters .told{margin:8px 0;color:#8a3324}
+.told:empty{display:none}
+#parameters>.task+.told+.yarns{margin-top:14px}
+/* Three buttons on the right. Give the size bar's place some room. */
+@media(min-width:1181px) and (max-width:1420px){.close #size{left:calc(50% - 76px)}}
+@media(min-width:991px) and (max-width:1180px){#finish :is(#tune,#seeRoom){width:40px;padding:0}:is(#tune,#seeRoom) span{display:none}}
+#yarnList .sum{margin:8px 0 4px}
+#defaultParams{font-size:var(--caption);margin-top:12px;color:#6b645e;text-decoration:underline;text-underline-offset:3px}
+#weaving{position:fixed;bottom:94px;left:50%;translate:-50% 0;background:#fffe;color:#6b645e;font-size:var(--small);line-height:24px;padding:0 11px;border-radius:20px;pointer-events:none}
+@media(max-width:1110px){
+ #bench{left:16px;right:16px}
+ #surfaceChoice button,#finish button{padding:0 11px}
+ .close #size{grid-template-columns:auto 14vw auto;padding:0 16px;gap:10px}
+}
+@media(max-width:990px){
+ #sets button{gap:4px;padding:0 11px}
+ .close #size{grid-template-columns:auto min(248px,30vw) auto}
+ #bench{bottom:88px;justify-content:center;gap:8px}
+ #finish{margin-left:0}
+ #weaving{bottom:135px}
+ .sheet{bottom:137px;max-height:calc(100dvh - 268px)}
+}
+@media(max-width:840px){
+ #sets span{display:none}
+}
+@media(max-width:780px){
+ .close #size{grid-template-columns:1fr auto;padding:10px 18px;gap:2px 8px}
+ .close #size button{position:static;grid-row:1;grid-column:3;min-height:24px;height:24px;margin:0;padding:0 9px;font-size:var(--small)}
+ .close #size:has(button:not([hidden])){grid-template-columns:1fr auto auto}
+ #bench{bottom:92px}
+}
+@media(max-width:635px){
+ .sheet{bottom:142px;right:50%;translate:50% 0;max-height:calc(100dvh - 300px);padding:16px}
+ #finish button,#surfaceChoice button{padding:0 9px}
+ #surfaceChoice button{font-size:var(--caption)}
+ #bench{left:5px;right:5px;gap:6px}
+ #finish{gap:5px}
+ #use svg{display:none}
+ #weaving{bottom:136px}
+}
+@media(max-width:425px){
+ :is(#tune,#seeRoom) span{display:none}
+ #finish :is(#tune,#seeRoom){width:40px;padding:0}
+ #sets{gap:1px}
+ .close #size{box-sizing:border-box;width:calc(100vw - 20px);padding:9px 14px;font-size:var(--caption);gap:1px 4px}
+}
+@media(max-width:370px){
+ #surfaceChoice button{font-size:var(--small)}
+ #finish button,#surfaceChoice button{padding-inline:6px}
+}
+@media(max-width:817px) and (min-height:561px){
+ .sheet{bottom:142px;right:50%;translate:50% 0;width:min(376px,calc(100vw - 56px));padding:12px 14px;border-radius:18px;max-height:min(460px,calc(100dvh - 320px));scroll-padding-block:8px}
+ #editor h2+p{margin:0 0 8px}
+ #editor .dismiss{top:7px;right:9px}
+ #editor .switch{margin:4px 0 6px;padding:2px}
+ #editor .switch button{min-height:32px}
+ #editor label{margin-top:5px;font-size:var(--caption)}
+ #editor input{display:block;height:24px;margin:0}
+ #defaultParams{margin-top:6px}
+ #materialNote{margin:8px 0 0}
+ #weaving{bottom:auto;top:114px}
+}
+@media(max-height:560px){
+ .sheet{bottom:10px;right:10px;translate:0 0;max-height:calc(100dvh - 108px)}
+ #bench{bottom:12px}
+ #weaving{display:none}
+}
+@media(max-height:560px) and (max-width:990px){#bench{bottom:62px}}
+/* Same camera and size as the GPU wall. These disappear on the first live draw. */
+
+.seen-studio .swatch em:first-child{background-image:url(assets/wall-studio.webp)}
+.swatch em{pointer-events:none;position:absolute;left:50%;top:calc(50% + var(--drop,0%));translate:-50% -50%;width:var(--preview-size);aspect-ratio:1;background-position:var(--x) var(--y);background-size:700% 500%;background-repeat:no-repeat}
+.swatch em{opacity:0;transition:opacity .72s ease-in-out}
+.seen-rim .swatch em:nth-child(2){background-image:url(assets/wall-rim.webp)}
+/* A single shared image rule also keeps the offline atlas out of the
+   custom properties inherited and resolved by every preview. */
+.seen-window .swatch em:nth-child(3),body[data-light=window] .swatch em:nth-child(3){background-image:url(assets/wall-window.webp)}
+[data-light=studio] .swatch em:first-child,[data-light=rim] .swatch em:nth-child(2),[data-light=window] .swatch em:nth-child(3){opacity:1}
+.cell.ready .swatch{animation:leave .22s forwards}
+.swatch canvas{position:absolute;left:50%;top:50%;translate:-50% -50%;width:var(--preview-size);aspect-ratio:1}
+.swatch:has(canvas) em{display:none}
+@media(prefers-reduced-motion:reduce){.swatch em{transition:none}}
+/* Keep the measurement clear of the surface picker on narrow displays. */
+@media(max-width:990px){
+ .close #bundled{top:-75px}
+}
+@media(min-width:781px) and (max-width:990px){
+ .close #size:has(button:not([hidden])){grid-template-columns:auto 28vw auto auto}
+ .close #size button{position:static;height:30px;margin:0;padding:0 11px;font-size:var(--small)}
+}
+@media(max-height:560px){
+ .close #bundled{top:-75px}
+}
+@media(max-height:560px) and (max-width:780px){
+ .close #size{bottom:4px;height:auto;padding-top:5px;padding-bottom:5px}
+ .close #size>input{height:18px}
+ .close #bundled{top:-75px}
+}
+#surfaceHint{color:#302821;font-weight:var(--semibold);margin-bottom:6px}
+#useHint{margin-top:0}
+:is(#blender,#others){margin:12px 0 5px}
+:is(#blender,#others) p{margin:8px 0}
+#sizeMode{display:flex;align-items:center;gap:3px;margin-left:-8px}
+#sizeMode input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#sizeMode label{cursor:pointer;padding:7px 10px;display:block;line-height:1.385;border-radius:30px;font-size:var(--caption);color:#c8bfbb;font-weight:var(--medium)}
+#sizeMode input:checked+label{color:#241f1b;background:#faf9f8}
+#sizeMode input:focus-visible+label,#size>input:focus-visible{outline:2px solid #f6ae69;border-radius:16px;outline-offset:1px}
+.close:not(.flat) #size>label{display:none}
+.close #size output{min-width:100px;text-align:right}
+@media(max-width:1090px){#sizeMode label{padding:6px 7px}.close #size output{min-width:max-content}}
+@media(max-width:780px){#sizeMode label{padding:4px 6px}#sizeMode{margin-left:-4px}}
+@media(max-width:370px){#sizeMode label{font-size:var(--small);padding:4px 5px}}
+@media(max-width:355px){
+ .close #size{width:calc(100vw - 12px);padding-inline:9px;column-gap:3px}
+ .close #size button{padding-inline:5px}
+ #sizeMode{margin-left:0;gap:2px}
+ #sizeMode label{padding-inline:3px}
+}
+/* The library works before the WebGPU viewer is requested. */
+#sets button{padding-inline:11px;gap:5px}
+#wall .take{display:flex;align-items:center;justify-content:center;position:absolute;left:calc(.33*var(--pitch));top:calc(-.33*var(--pitch));translate:-50% -50%;width:36px;height:36px;border-radius:50px;color:#302823;background:#fff;box-shadow:0 2px 10px #2a18101f;opacity:0;pointer-events:none;transition:opacity .14s,background .15s,color .15s,transform .15s}
+.take svg{width:17px;height:17px}
+#wall .take:active,.pill:active,.sheet .task:active{transform:scale(.97)}
+#wall .take:focus-visible,.cell.opening+.take{background:#211d1b;color:white;transition:none;outline-offset:0}
+body.loading #size{visibility:hidden}
+body.loading #touchTools{display:none}
+#wall .take:focus-visible{opacity:1}
+@media(hover:hover) and (pointer:fine){
+ body:not(.moving,.close) #wall .take{pointer-events:auto}
+ body:not(.moving,.close) #wall .tile:hover .take{opacity:1}
+ #wall .tile .take:hover{background:#211d1b;color:white}
+}
+#export{color:inherit;text-align:left;margin:0;inset:auto 24px 86px auto;box-sizing:border-box;width:min(338px,calc(100vw - 32px));max-height:min(650px,calc(100dvh - 168px));outline:none}
+#export:modal{inset:0;translate:none;margin:auto;max-height:calc(100dvh - 32px)}
+#export::backdrop{background:#22180f38}
+#export h2{font-size:1.25rem;line-height:24px;margin-bottom:15px}
+#export .dismiss{top:15px;right:15px}
+#export .switch{margin:0 0 11px}
+#export #surfaceHint{font-weight:var(--text);color:#5c554e;margin-bottom:13px}
+.model{font-weight:var(--semibold);display:flex;align-items:center;gap:5px}
+.model svg{width:16px;height:16px;stroke-width:2.2;color:#337755}
+#export .compat{margin:2px 0 14px}
+#export #useHint{margin:6px 0;text-align:center}
+.exports{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.exports .task{font-size:var(--caption);margin:8px 0 5px}
+#export #link{font-size:var(--caption);min-height:36px;background:none;border:1px solid #e5dfda;margin-top:12px}
+#export #link:hover{background:#f4f2f0}
+#export details{margin:10px 0 4px}
+#export summary{cursor:pointer;font-size:var(--caption);font-weight:var(--medium);padding:2px 0}
+#setup p{margin:6px 0}
+#setup #credit{margin:12px 0 0}
+#credit:empty{display:none}
+#setupCode{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px;background:#f6f5f3;margin:8px 0;padding:12px}
+#export #result{font-size:var(--caption);margin:6px 0 4px;text-align:center}
+@media(max-width:1140px){#sets button{padding-inline:8px}#ribbon{padding-inline:20px}}
+@media(max-width:970px){.brand small{display:none}#sets span{display:none}}
+@media(max-width:840px){#sets button{font-size:var(--caption);padding-inline:8px}}
+@media(max-width:817px){#export h2{font-size:var(--heading);margin-bottom:12px}}
+@media(max-width:817px) and (min-height:561px){#export:not(:modal){right:50%;translate:50% 0;bottom:139px;max-height:calc(100dvh - 272px)}}
+@media(min-width:818px) and (max-width:990px) and (min-height:561px){
+ #export:not(:modal){bottom:138px;max-height:calc(100dvh - 222px)}
+}
+/* Make room for the material, even when the phone is short or sideways.
+   The sheet has its own close button. The tools return on dismissal. */
+@media(max-width:817px) and (min-height:561px) and (max-height:765px){
+ .close:has(#export[open]:not(:modal)) :is(#bench,#size){display:none}
+ #export:not(:modal){bottom:12px;max-height:calc(100dvh - 248px)}
+}
+@media(max-height:560px){
+ .close:has(#export[open]:not(:modal)) :is(#ribbon,#size,#bench,.step){display:none}
+ #export:not(:modal){bottom:12px;right:12px;translate:none;max-height:calc(100dvh - 24px)}
+}
+@media(max-width:735px){
+ body:not(.close) #ribbon{padding:0 12px 7px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(58px,auto) auto}
+ body:not(.close) #actions{grid-column:2;grid-row:1;justify-self:end}
+ body:not(.close) #sets{grid-column:1/-1;grid-row:2;width:max-content;max-width:100%;box-sizing:border-box;flex-wrap:wrap;justify-content:center}
+ #sets button{gap:0;font-size:var(--caption);padding-inline:6px;min-height:34px}
+ #ribbon{padding:0 10px}
+}
+@media(max-width:735px) and (min-width:365px){
+ body:not(.close) #lights button span{display:inline;font-size:var(--caption)}
+ body:not(.close) #lights button{gap:4px;padding-inline:8px}
+ body:not(.close) #lights svg{width:16px}
+}
+@media(max-width:450px){
+ body:not(.close) #ribbon{padding-inline:7px}
+ body:not(.close) .brand{padding-left:6px}
+ #export .dismiss{top:9px;right:10px}
+}
+@media(max-width:370px){
+ #sets button{font-size:var(--small);padding-inline:5px}
+ body:not(.close) #lights button{padding-inline:6px}
+}
+#layouts{margin-left:8px}
+.close #layouts{display:none}
+#layouts button{padding:0;width:36px}
+#layouts svg{width:21px;height:21px;stroke:none;fill:currentColor}
+#layouts [aria-pressed=true]{background:#211d1b;color:#fff}
+@media(max-width:1340px){.brand small{display:none}}
+@media(max-width:1100px){#sets span{display:none}}
+@media(max-width:910px){#sets button{padding-inline:5px;font-size:var(--caption)}}
+@media(max-width:380px){#sets button{padding-inline:4px;font-size:var(--small)}}
+@media(max-width:345px){#sets button{padding-inline:3px}#sets{gap:0}}
+@media(max-width:920px){
+ #layouts{margin:0}
+ #layouts button{width:31px;min-height:31px}
+}
+@media(max-width:860px) and (min-width:736px){
+ body:not(.close) #ribbon{padding-inline:10px;column-gap:14px}
+ body:not(.close) #sets button{padding-inline:5px;font-size:var(--caption)}
+}
+@media(max-width:580px){
+ body:not(.close) #lights button span{display:none}
+ body:not(.close) #lights button{padding-inline:8px}
+}
+@media(max-width:359px){
+ #layouts button{width:28px}
+ body:not(.close) #lights button{padding-inline:5px}
+}
+</style>
+<body data-light="window">
+<div id="stage"><div id="sunroom" aria-hidden="true"></div></div>
+<div id="preparing" role="status" hidden><span>Preparing yarn&hellip;</span></div>
+<header id="ribbon">
+ <div id="left">
+  <div class="brand">Fiber<small>for Three.js</small></div>
+  <div id="layouts" class="switch" role="group" aria-label="Ball layout" hidden>
+   <button data-layout="honeycomb" title="Honeycomb" aria-label="Honeycomb"><svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="8" cy="5" r="2.4"/><circle cx="16" cy="5" r="2.4"/><circle cx="4" cy="12" r="2.4"/><circle cx="12" cy="12" r="2.4"/><circle cx="20" cy="12" r="2.4"/><circle cx="8" cy="19" r="2.4"/><circle cx="16" cy="19" r="2.4"/>
+   </svg></button>
+   <button data-layout="grid" title="Grid" aria-label="Grid"><svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
+   </svg></button>
+   <button data-layout="wave" title="Wave" aria-label="Wave"><svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="3" cy="10" r="2"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="21" cy="10" r="2"/><circle cx="3" cy="19" r="2"/><circle cx="9" cy="14" r="2"/><circle cx="15" cy="14" r="2"/><circle cx="21" cy="19" r="2"/>
+   </svg></button>
+   <button data-layout="orbit" title="Orbit" aria-label="Orbit"><svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="3" r="2"/><circle cx="18.4" cy="5.6" r="2"/><circle cx="21" cy="12" r="2"/><circle cx="18.4" cy="18.4" r="2"/><circle cx="12" cy="21" r="2"/><circle cx="5.6" cy="18.4" r="2"/><circle cx="3" cy="12" r="2"/><circle cx="5.6" cy="5.6" r="2"/>
+   </svg></button>
+  </div>
+  <button id="back" class="pill" aria-label="Back to gallery" hidden>
+   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4m6-6-6 6 6 6"/></svg>Back
+  </button>
+  <div id="touchTools" role="group" aria-label="Yarn interaction" hidden>
+   <button id="hand" class="pill" aria-label="Hand pressure" title="Press the pile with an invisible hand" aria-pressed="true">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.9 11.8 3.7 5.2a1.25 1.25 0 0 1 2.4-.8l1.6 4.7L6.6 3a1.28 1.28 0 0 1 2.52-.45L10.3 8l.05-5.3a1.27 1.27 0 0 1 2.54 0L13 8.5l.95-3.75a1.25 1.25 0 0 1 2.45.5l-.4 7.1C15.65 18.8 9.55 19.5 6 16.55l-4.35-4a1.4 1.4 0 0 1 1.65-2.22Z"/><path class="slash" d="M2 2l16 16"/></svg><span>Hand</span>
+   </button>
+   <button id="measureHand" class="pill" aria-label="Show hand scale" aria-pressed="false" title="Show the 18.5 cm hand contact area (H)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m2 13 11-11 5 5-11 11z M5 10l2.1 2.1 M8 7l1.35 1.35 M11 4l2.1 2.1"/></svg></button>
+   <button id="pluck" class="pill" aria-label="Pull yarn" title="Pull yarn (P)" aria-pressed="false">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 16c4.1 1 5.8-2.3 5.8-5 0-3-3.9-3.3-3.9-.2 0 4.2 8.7 3.6 8.7-1.8V2.5m-3.4 3.6 3.4-3.6 3.4 3.6"/></svg><span>Pull yarn</span>
+   </button>
+  </div>
+ </div>
+ <nav id="sets" class="switch" aria-label="Material collections"><button data-group="all" aria-pressed="true">All<span>34</span></button><button data-group="new" aria-pressed="false">New<span>10</span></button><button data-group="floor" aria-pressed="false">Floors<span>27</span></button><button data-group="places" aria-pressed="false">Places<span>10</span></button><button data-group="woven" aria-pressed="false">Woven<span>4</span></button><button data-group="shag" aria-pressed="false">Shag<span>4</span></button><button data-group="grooms" aria-pressed="false">Hair &amp; yarn<span>3</span></button></nav>
+ <div id="subject" aria-live="polite" hidden><strong></strong><span></span></div>
+ <div id="actions">
+  <button id="detail" class="pill" aria-label="Detail view" aria-pressed="false" hidden>
+   <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="m12.2 12.2 5 5M5 8h6"/><path class="plus" d="M8 5v6"/></svg><span>Detail</span>
+  </button>
+  <div id="lights" class="switch" role="group" aria-label="Light the yarn">
+   <button data-light="studio" aria-pressed="false" title="Studio light" aria-label="Studio light">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="M10 2.6a7.4 7.4 0 0 0 0 14.8Z" fill="currentColor" stroke="none"/></svg><span>Studio</span>
+   </button>
+   <button data-light="rim" aria-pressed="false" title="Edge light" aria-label="Edge light">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="10" r="6.5"/><path d="M12 1.5a9 9 0 0 1 0 17M16.3 3l1.1-1.1M17.6 6.4l1.4-.5"/></svg><span>Rim</span>
+   </button>
+   <button data-light="window" aria-pressed="true" title="Late sunlight through a window" aria-label="Low sunlight">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5.1 5.1m9.8 9.8 1.5 1.5m0-12.8-1.5 1.5m-9.8 9.8-1.5 1.5"/></svg><span>Sunlight</span>
+   </button>
+  </div>
+ </div>
+</header>
+<button id="previous" class="step" hidden aria-label="Previous carpet"><svg viewBox="0 0 20 20"><path d="m12 4-6 6 6 6"/></svg></button>
+<button id="next" class="step" hidden aria-label="Next carpet"><svg viewBox="0 0 20 20"><path d="m8 4 6 6-6 6"/></svg></button>
+<div id="shelf">
+<p id="no" hidden role="status">Still previews · Choose a material to download it. Live interaction requires WebGPU.</p>
+<main id="wall" aria-label="Materials"><figure class="tile"><button class="cell" data-material="pdx" data-groups="all floor places" data-size="0.509" aria-label="Portland Airport. PDX · 8.8 mm cut pile. Look closer"><i class="swatch" style="--x:0%;--y:0%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Portland Airport</b><span>PDX · 8.8 mm cut pile</span></small></button><button class="take" aria-label="Use Portland Airport" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/pdx.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="persian" data-groups="all floor woven" data-size="0.111" aria-label="Persian garden. Hand-knotted wool · 225 knots/in². Look closer"><i class="swatch" style="--x:16.666666666666668%;--y:0%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Persian garden</b><span>Hand-knotted wool<span class="join"> · </span>225 knots/in²</span></small></button><button class="take" aria-label="Use Persian garden" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/persian.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="overlook" data-groups="all floor places" data-size="0.39" aria-label="Overlook Hotel. The Shining · 13 mm cut pile. Look closer"><i class="swatch" style="--x:33.333333333333336%;--y:0%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Overlook Hotel</b><span>The Shining · 13 mm cut pile</span></small></button><button class="take" aria-label="Use Overlook Hotel" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/overlook.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="long" data-groups="all shag grooms" data-groom data-pile="2.295" data-size="0.132" aria-label="Extra-long yarn. Knotted wool · two ends · 180 mm. Look closer"><i class="swatch" style="--x:50%;--y:0%;--preview-size:128.52459016393442%;--drop:24.91803278688525%"><em></em><em></em><em></em></i><small class="label"><b>Extra-long yarn</b><span>Knotted wool<span class="join"> · </span>two ends · 180 mm</span></small></button><button class="take" aria-label="Use Extra-long yarn" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/long.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="sid" data-groups="all floor places" data-size="0.18" aria-label="Sid’s bedroom. Toy Story · 5–9 mm tufted wool. Look closer"><i class="swatch" style="--x:66.66666666666667%;--y:0%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Sid’s bedroom</b><span>Toy Story · 5–9 mm tufted wool</span></small></button><button class="take" aria-label="Use Sid’s bedroom" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/sid.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="sunset" data-groups="all floor shag" data-size="0.137" aria-label="Sunset shag. Retro waves · 38 mm shag. Look closer"><i class="swatch" style="--x:83.33333333333333%;--y:0%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Sunset shag</b><span>Retro waves · 38 mm shag</span></small></button><button class="take" aria-label="Use Sunset shag" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/sunset.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="hair" data-groups="all grooms" data-groom data-pile="2.060" data-size="0.109" aria-label="Chestnut hair. Combed strands · 110 mm. Look closer"><i class="swatch" style="--x:100%;--y:0%;--preview-size:128.52459016393442%;--drop:24.91803278688525%"><em></em><em></em><em></em></i><small class="label"><b>Chestnut hair</b><span>Combed strands · 110 mm</span></small></button><button class="take" aria-label="Use Chestnut hair" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/hair.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="marquis" data-groups="all floor places" data-size="0.266" aria-label="Marriott Marquis. Atlanta · 7 mm cut pile. Look closer"><i class="swatch" style="--x:0%;--y:25%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Marriott Marquis</b><span>Atlanta · 7 mm cut pile</span></small></button><button class="take" aria-label="Use Marriott Marquis" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/marquis.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="dude" data-groups="all floor places" data-size="0.358" aria-label="The Dude’s rug. The Big Lebowski · 5 mm pile. Look closer"><i class="swatch" style="--x:16.666666666666668%;--y:25%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>The Dude’s rug</b><span>The Big Lebowski · 5 mm pile</span></small></button><button class="take" aria-label="Use The Dude’s rug" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/dude.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="jungle" data-groups="all floor places shag" data-size="0.14" aria-label="Jungle Room. Graceland · 55 mm shag. Look closer"><i class="swatch" style="--x:33.333333333333336%;--y:25%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Jungle Room</b><span>Graceland · 55 mm shag</span></small></button><button class="take" aria-label="Use Jungle Room" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/jungle.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="lodge" data-groups="all new floor places" data-size="0.204" aria-label="Red Room. Twin Peaks floor · 9 mm pile. Look closer"><i class="swatch" style="--x:50%;--y:25%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Red Room</b><span>Twin Peaks floor · 9 mm pile</span></small></button><button class="take" aria-label="Use Red Room" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/lodge.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="budapest" data-groups="all new floor places" data-size="0.246" aria-label="Grand Budapest. Hotel lobby study · 8 mm pile. Look closer"><i class="swatch" style="--x:66.66666666666667%;--y:25%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Grand Budapest</b><span>Hotel lobby study · 8 mm pile</span></small></button><button class="take" aria-label="Use Grand Budapest" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/budapest.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="clouds" data-groups="all new floor places" data-size="0.192" aria-label="Andy’s clouds. Toy Story wallpaper · 14 mm pile. Look closer"><i class="swatch" style="--x:83.33333333333333%;--y:25%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Andy’s clouds</b><span>Toy Story wallpaper · 14 mm pile</span></small></button><button class="take" aria-label="Use Andy’s clouds" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/clouds.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="monica" data-groups="all new floor places" data-size="0.279" aria-label="Monica’s rug. Friends · 7 mm pile. Look closer"><i class="swatch" style="--x:100%;--y:25%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Monica’s rug</b><span>Friends · 7 mm pile</span></small></button><button class="take" aria-label="Use Monica’s rug" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/monica.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="arcade" data-groups="all new floor" data-size="0.238" aria-label="Midnight arcade. 1990s blacklight · 6 mm pile. Look closer"><i class="swatch" style="--x:0%;--y:50%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Midnight arcade</b><span>1990s blacklight · 6 mm pile</span></small></button><button class="take" aria-label="Use Midnight arcade" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/arcade.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="daisy" data-groups="all new floor" data-size="0.21" aria-label="Flower power. 1960s lounge · 15 mm pile. Look closer"><i class="swatch" style="--x:16.666666666666668%;--y:50%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Flower power</b><span>1960s lounge · 15 mm pile</span></small></button><button class="take" aria-label="Use Flower power" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/daisy.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="diner" data-groups="all new floor" data-size="0.191" aria-label="Cherry soda. 1950s diner · 8 mm pile. Look closer"><i class="swatch" style="--x:33.333333333333336%;--y:50%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Cherry soda</b><span>1950s diner · 8 mm pile</span></small></button><button class="take" aria-label="Use Cherry soda" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/diner.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="beni" data-groups="all new floor" data-size="0.164" aria-label="Beni Ourain. Moroccan diamonds · 24 mm pile. Look closer"><i class="swatch" style="--x:50%;--y:50%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Beni Ourain</b><span>Moroccan diamonds · 24 mm pile</span></small></button><button class="take" aria-label="Use Beni Ourain" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/beni.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="pazyryk" data-groups="all new floor" data-size="0.29" aria-label="Pazyryk. Lotus cross study · 5 mm pile. Look closer"><i class="swatch" style="--x:66.66666666666667%;--y:50%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Pazyryk</b><span>Lotus cross study · 5 mm pile</span></small></button><button class="take" aria-label="Use Pazyryk" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/pazyryk.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="tianjin" data-groups="all new floor" data-size="0.25" aria-label="Tianjin. Art Deco lanterns · 9 mm pile. Look closer"><i class="swatch" style="--x:83.33333333333333%;--y:50%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Tianjin</b><span>Art Deco lanterns · 9 mm pile</span></small></button><button class="take" aria-label="Use Tianjin" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/tianjin.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="shag" data-groups="all floor shag" data-size="0.12" aria-label="Rust shag. Loose yarn · 45 mm shag. Look closer"><i class="swatch" style="--x:100%;--y:50%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Rust shag</b><span>Loose yarn · 45 mm shag</span></small></button><button class="take" aria-label="Use Rust shag" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/shag.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="loop" data-groups="all floor" data-size="0.1" aria-label="Loop pile. Wool, 5 mm loops. Look closer"><i class="swatch" style="--x:0%;--y:75%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Loop pile</b><span>Wool, 5 mm loops</span></small></button><button class="take" aria-label="Use Loop pile" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/loop.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="chunky" data-groups="all floor" data-size="0.12" aria-label="Chunky loop. Four-strand wool, 13 mm loops. Look closer"><i class="swatch" style="--x:16.666666666666668%;--y:75%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Chunky loop</b><span>Four-strand wool, 13 mm loops</span></small></button><button class="take" aria-label="Use Chunky loop" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/chunky.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="squares" data-groups="all floor" data-size="0.12" aria-label="Cut pile. Squares, acrylic, 13 mm. Look closer"><i class="swatch" style="--x:33.333333333333336%;--y:75%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Cut pile</b><span>Squares, acrylic, 13 mm</span></small></button><button class="take" aria-label="Use Cut pile" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/squares.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="grid" data-groups="all floor" data-size="0.12" aria-label="Sheared grid. Acrylic · 11 mm cut pile. Look closer"><i class="swatch" style="--x:50%;--y:75%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Sheared grid</b><span>Acrylic · 11 mm cut pile</span></small></button><button class="take" aria-label="Use Sheared grid" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/grid.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="cutloop" data-groups="all floor" data-size="0.12" aria-label="Cut and loop. Wool, 13 mm tufts over 5 mm loops. Look closer"><i class="swatch" style="--x:66.66666666666667%;--y:75%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Cut and loop</b><span>Wool, 13 mm tufts over 5 mm loops</span></small></button><button class="take" aria-label="Use Cut and loop" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/cutloop.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="carved" data-groups="all floor" data-size="0.12" aria-label="Carved. Wool, shorn from 20 to 9 mm. Look closer"><i class="swatch" style="--x:83.33333333333333%;--y:75%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Carved</b><span>Wool, shorn from 20 to 9 mm</span></small></button><button class="take" aria-label="Use Carved" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/carved.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="heart" data-groups="all" data-size="0.07" aria-label="Half tufted. Heart, acrylic, 18 mm, going in through the cloth. Look closer"><i class="swatch" style="--x:100%;--y:75%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Half tufted</b><span>Heart, acrylic, 18 mm, going in through the cloth</span></small></button><button class="take" aria-label="Use Half tufted" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/heart.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="park" data-groups="all floor" data-size="0.16" aria-label="Many heights. Central Park, wool, 7 to 14 mm. Look closer"><i class="swatch" style="--x:0%;--y:100%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Many heights</b><span>Central Park, wool, 7 to 14 mm</span></small></button><button class="take" aria-label="Use Many heights" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/park.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="landscapes" data-groups="all woven" data-size="0.24" aria-label="Hand knotted, Louvre, 1680. 90 knots a square inch. Look closer"><i class="swatch" style="--x:16.666666666666668%;--y:100%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Hand knotted, Louvre, 1680</b><span>90 knots a square inch</span></small></button><button class="take" aria-label="Use Hand knotted, Louvre, 1680" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/landscapes.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="fame" data-groups="all woven" data-size="0.24" aria-label="Hand knotted, Louvre, 1668–77. 90 knots a square inch. Look closer"><i class="swatch" style="--x:33.333333333333336%;--y:100%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Hand knotted, Louvre, 1668–77</b><span>90 knots a square inch</span></small></button><button class="take" aria-label="Use Hand knotted, Louvre, 1668–77" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/fame.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="ardabil" data-groups="all woven" data-size="0.15" aria-label="Hand knotted, Ardabil, 1539–40. 340 knots a square inch. Look closer"><i class="swatch" style="--x:50%;--y:100%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Hand knotted, Ardabil, 1539–40</b><span>340 knots a square inch</span></small></button><button class="take" aria-label="Use Hand knotted, Ardabil, 1539–40" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/ardabil.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="braided" data-groups="all grooms" data-size="0.105" aria-label="Braided. Hand braided wool, 12 mm. Look closer"><i class="swatch" style="--x:66.66666666666667%;--y:100%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Braided</b><span>Hand braided wool, 12 mm</span></small></button><button class="take" aria-label="Use Braided" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/braided.mjs">Save material (.mjs)</a></noscript></figure>
+<figure class="tile"><button class="cell" data-material="picture" data-groups="all floor" data-size="0.16" aria-label="Your picture. Any image · 7 mm wool pile. Look closer"><i class="swatch" style="--x:83.33333333333333%;--y:100%;--preview-size:81.31147540983606%;--drop:0%"><em></em><em></em><em></em></i><small class="label"><b>Your picture</b><span>Any image · 7 mm wool pile</span></small></button><button class="take" aria-label="Use Your picture" title="Use material" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v10m-4-4 4 4 4-4M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg></button><noscript><a download href="materials/picture.mjs">Save material (.mjs)</a></noscript></figure></main>
+<footer>
+<span data-hosted>Powered by <a href="https://github.com/britonbaker/tuft-three">Tuft</a> · <a href="llms.txt">Agent guide</a> · <a href="materials.json">Material catalog</a><br></span>
+The place and film carpets are interpretations. Pile heights are model settings.<br>
+The MIT license covers the code. Baker Hill Design retains the Squares, Grid and heart designs.<br>
+<span class="credits">Louvre carpets after photographs by The Met, Ardabil carpet after the Google Art Project, all public domain. Central Park map © OpenStreetMap contributors.</span>
+</footer>
+</div>
+<div id="dock">
+<div id="size"><div id="sizeMode" role="group" aria-label="Change the view or the physical size" hidden><input name="control" id="distanceMode" type="radio" value="zoom" checked><label for="distanceMode" title="Move closer or further away with the same stitches">Zoom</label><input name="control" id="diameterMode" type="radio" value="diameter" aria-description="A smaller backing makes the same yarn look larger. Zoom stays fixed."><label for="diameterMode" title="Drag left for larger stitches, right for smaller. Or hold Ctrl, Cmd or Shift and scroll over the sphere. The camera stays put.">Diameter</label></div><label for="range" title="Scroll to zoom. Hold Ctrl, Cmd or Shift while scrolling to scale the yarn."><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="1.5" width="11" height="17" rx="5.5"/><path d="M10 5v3"/></svg><span>Ball size</span></label><input id="range" title="Scroll here to change the backing diameter" type="range" min="0" max="1" step="0.001"><output for="range"></output><small id="bundled" hidden>Grouped stitches</small><button hidden>Reset</button></div>
+</div>
+<div id="bench" hidden>
+ <div id="surfaceChoice" class="switch" role="group" aria-label="Sample form" hidden>
+  <button data-format="orb" aria-pressed="true">Orb</button>
+  <button data-format="rug" aria-pressed="false">Rug</button>
+  <button data-format="carpet" aria-pressed="false">Carpet</button>
+ </div>
+ <div id="finish">
+  <button id="tune" class="pill" aria-expanded="false" aria-controls="editor" aria-label="Tune material" title="Tune material" hidden>
+   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3m5 0h8M2 14h8m5 0h3"/><circle cx="7.5" cy="6" r="2.4"/><circle cx="12.5" cy="14" r="2.4"/></svg><span>Tune</span>
+  </button>
+  <button id="seeRoom" class="pill" title="See it on a floor or in a photo of your room, true to size" aria-label="See it in a room" hidden>
+   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 9 10 2.8 17.5 9M4.5 7.6V17h11V7.6"/><path d="M7 14.2h6l1.2 2.8H5.8Z"/></svg><span>In a room</span>
+  </button>
+  <button id="use" class="pill" aria-expanded="false" aria-controls="export">
+   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 5-4.5 5L6 15m8-10 4.5 5-4.5 5m-2-12L8 17"/></svg>Use material
+  </button>
+ </div>
+</div>
+<div id="weaving" role="status" hidden>Growing strands…</div>
+<section id="editor" class="sheet" aria-label="Tune material" hidden>
+ <button class="dismiss pill" aria-label="Close controls"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
+ <h2>Construction</h2><p></p>
+ <div id="parameters"></div>
+ <button id="defaultParams">Reset material</button>
+ <p id="materialNote"></p>
+</section>
+<dialog id="export" class="sheet" aria-labelledby="useTitle" hidden>
+ <button class="dismiss pill" aria-label="Close sharing"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
+ <h2 id="useTitle">Use material</h2>
+ <div id="placements" class="switch" role="group" aria-label="Where to use this material"></div>
+ <p id="surfaceHint"></p>
+ <div class="model"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 11 4 4 10-10"/></svg><span id="shading"></span></div>
+ <p class="compat">Three.js r188 · WebGPU · Uses your lights</p>
+ <button id="give" class="task primary"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3.7C2.8 13 2 12.3 2 11.3V4a2 2 0 0 1 2-2h7.4A1.6 1.6 0 0 1 13 3.6V4"/></svg><span id="giveLabel">Copy for agent</span></button>
+ <p id="useHint"></p>
+ <div class="exports">
+  <button id="module" class="task"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4M3 14v3h14v-3"/></svg>Save .mjs</button>
+  <button id="copyCode" class="task"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 6-4 4 4 4m10-8 4 4-4 4m-3-11L8 17"/></svg>Copy code</button>
+ </div>
+ <textarea id="manualCopy" readonly aria-label="Text to copy" hidden></textarea>
+ <p id="result" role="status"></p>
+ <details id="setup"><summary>Three.js setup</summary><p id="setupTip"></p><pre id="setupCode" tabindex="0"></pre><p id="credit"></p></details>
+ <details id="others" hidden>
+  <summary>Other 3D programs</summary>
+  <p>The rug as an ordinary model with its pile baked into the textures. It is light and opens in most 3D software. The strands themselves stay here.</p>
+  <button id="glb" class="task">Save model (.glb)</button>
+  <button id="textures" class="task">Save textures (.zip)</button>
+ </details>
+ <details id="blender">
+  <summary>Blender · still pose</summary>
+  <p>Editable curves and dye for Cycles in Blender 5.2. Use 3D Curves for round ends. Wool finish adds fine fibres on import. The live simulation stays here.</p>
+  <button id="curves" class="task">Save curves (.tuft)</button>
+  <button id="importer" class="task">Get Blender importer (.py)</button>
+ </details>
+ <button id="link" class="task">Copy link</button>
+</dialog>
+<noscript><style>#stage,#ribbon,#dock,.take{display:none!important}#wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));--pitch:180px;padding:20px}.tile{position:relative;text-align:center}.cell{position:relative;translate:none;pointer-events:none;margin-bottom:60px}.label{opacity:1;box-shadow:none;background:none}.tile a{font-size:var(--caption);color:inherit}</style></noscript>
+<script type="module">
+var FiberLibrary=(()=>{var Se=Object.defineProperty;var ut=Object.getOwnPropertyDescriptor;var ht=Object.getOwnPropertyNames;var pt=Object.prototype.hasOwnProperty;var mt=(e,o)=>{for(var n in o)Se(e,n,{get:o[n],enumerable:!0})},gt=(e,o,n,a)=>{if(o&&typeof o=="object"||typeof o=="function")for(let t of ht(o))!pt.call(e,t)&&t!==n&&Se(e,t,{get:()=>o[t],enumerable:!(a=ut(o,t))||a.enumerable});return e};var yt=e=>gt(Se({},"__esModule",{value:!0}),e);var Wt={};mt(Wt,{library:()=>Bt});var ee={"tuft-material.mjs":"sha256-cmbWENdBqQK7Z+GAePqoUwy8J/CBw7EEliI3zXDZVNw=","tuft_blender.py":"sha256-1Awu8jedIaFm4BEQrd4WSEc4cDfTWtoS1WZzFatykAw=","assets/park-2.bin":"sha256-2zDk+AwgRNoA89skDaQ/NwQcmPV6R02u4MSUIrRBmJ8=","assets/carpet-landscapes.bin":"sha256-+ZEQM5I4ovYlMFxtgM7aHCJh2Ml9R1XaeW5Zr1f1+qs=","assets/carpet-fame.bin":"sha256-2ZKKt1RlaE/qDsmt7DYWz3JQ3bWL+wsOWzyRYFnWErQ=","assets/carpet-ardabil.bin":"sha256-JDVErSFq5RUX3xya/Ja6Q3tlDb1Zfwo0+HJ7B+GozqA=","assets/picture.bin":"sha256-q+mbbppyfQh9j+csQLKVGwbSie3ZWLpXpYSZ3bXBRzY="};var ke=e=>e<=.04045?e/12.92:((e+.055)/1.055)**2.4;var xt=e=>typeof e=="number"?e.toString(16).padStart(6,"0"):String(e).replace("#","").toLowerCase();function wt(e){let o=parseInt(xt(e),16),n=ke((o>>16)/255),a=ke((o>>8&255)/255),t=ke((o&255)/255),m=Math.cbrt(.4122214708*n+.5363325363*a+.0514459929*t),c=Math.cbrt(.2119034982*n+.6806995451*a+.1073969566*t),u=Math.cbrt(.0883024619*n+.2817188376*a+.6299787005*t);return[.2104542553*m+.793617785*c-.0040720468*u,1.9779984951*m-2.428592205*c+.4505937099*u,.0259040371*m+.7827717662*c-.808675766*u]}var Te=/^[0-9a-f]{6}-[0-9a-f]{6}(?:\.[0-9a-f]{6}-[0-9a-f]{6}){0,11}$/,ze=e=>Te.test(e??"")?e.split(".").map(o=>o.split("-")):[],_e=e=>e.filter(([o,n])=>o!==n).map(o=>o.join("-")).join(".");var vt="Black 17151a,Charcoal 3b3b40,Slate 5e6873,Silver a9acb0,Snow f7f5f0,Ivory f1e4c8,Oatmeal d8c7a8,Sand c4a67c,Camel b5834e,Tobacco 7d5232,Chocolate 4a2d22,Plum 5a2746,Aubergine 35203f,Violet 6d4a9c,Lavender a98fce,Mauve a5788f,Blush e8b9b0,Pink ef86a8,Rose d35a72,Raspberry b1284f,Wine 721d30,Madder a8322c,Scarlet d92b2b,Rust b9512c,Coral ee7a5c,Orange f07a28,Apricot f3b27a,Ochre d99a34,Gold f0be4a,Straw e6d58a,Lemon f5e04e,Chartreuse b5c23c,Olive 82923c,Moss 55662d,Forest 25452e,Emerald 1f7f55,Leaf 5fa05c,Sage 9db191,Mint a8dcc2,Teal 1f8a8a,Petrol 17505c,Turquoise 3fbab8,Sky 86c3df,Cornflower 5a8bd0,Cobalt 1f4aa8,Navy 1c2850,Denim 3d5f86,Ice d3e4ea".split(",").map(e=>{let[o,n]=e.split(" ");return{name:o,hex:n,at:wt(n)}});var Ht=["Snow","Ivory","Oatmeal","Camel","Chocolate","Charcoal","Black","Blush","Rose","Madder","Wine","Rust","Orange","Ochre","Gold","Olive","Forest","Sage","Teal","Turquoise","Sky","Cobalt","Navy","Violet"].map(e=>vt.find(o=>o.name===e));var Mt=["wool","cotton","acrylic","nylon","polyester","silk"],St=["overlook","squares","grid","heart"],Ee=["lodge","budapest","clouds","monica","arcade","daisy","diner","beni","pazyryk","tianjin"],Be=[...Ee,"pdx","persian","overlook","long","sid","sunset","marquis","dude","jungle","shag","loop","chunky","squares","grid","cutloop","carved","heart","park","landscapes","fame","ardabil","braided","picture"],Re=e=>Be.includes(e)?St.includes(e)?"acrylic":"wool":void 0,De={persian:{kpsi:[80,520,225,5],mm:[2,9,4.5,.25],variation:[0,1,.65,.05]},long:{mm:[60,320,180,5],curl:[0,1,.54,.01]},hair:{mm:[25,210,110,5],curl:[0,1,.26,.01]}},ye={hair:De.hair,...Object.fromEntries(Be.map(e=>{let o=Re(e);return[e,{fiber:[o,...Mt.filter(n=>n!==o)],...De[e]}]}))},Ne=(e,o)=>e instanceof URLSearchParams?e.get(o):e[o];function de(e,o={}){let n={};for(let[t,m]of Object.entries(ye[e]??{})){let c=Ne(o,t);if(typeof m[0]=="string")n[t]=m.includes(c)?c:m[0];else{let[u,d,w,h]=m;n[t]=c!=null&&c!==""&&Number.isFinite(+c)?+Math.min(d,Math.max(u,u+h*Math.round((+c-u)/h))).toFixed(3):w}}let a=Ne(o,"dyes");if(Te.test(a??"")){let t=_e(ze(a));t&&(n.dyes=t)}return n}function We(e){return e.replace(/(\d) (mm|cm|knots(?:\/in²)?)(?=$|[\s.,)])/gu,"$1\xA0$2")}var kt=e=>"Toy Story \xB7 5\u20139 mm tufted "+e;function Tt(e,o){let n=/\b(wool|acrylic)\b/i;return o?n.test(e)?e.replace(n,a=>a[0]===a[0].toUpperCase()?o[0].toUpperCase()+o.slice(1):o):e+" \xB7 "+o:e}function Fe(e,o){return e.id==="sid"?kt(o.fiber):e.id==="persian"?"Hand-knotted "+o.fiber+" \xB7 "+o.kpsi+" knots/in\xB2":e.id==="long"?"Knotted "+o.fiber+" \xB7 two ends \xB7 "+o.mm+" mm":e.id==="hair"?"Combed strands \xB7 "+o.mm+" mm":o?.fiber&&o.fiber!==Re(e.id)?Tt(e.about,o.fiber):e.about}var Et=new Set([...Ee,"pdx","persian","overlook","sid","marquis","dude","squares","grid","sunset","jungle","shag","loop","chunky","carved","cutloop","park","picture"]),Ce=e=>["ardabil","fame","landscapes"].includes(e);function Rt(e){return e==="long"||e==="hair"?"mesh":Et.has(e)?"level":null}function Le(e){if(e==="persian")return["floor","rug","orb"];if(Ce(e))return["rug","orb"];if(e==="picture")return["rug","floor","orb"];let o=Rt(e);return o?[o==="level"?"floor":"mesh","orb"]:["orb"]}function fe(e){let o=Le(e.id);return o.includes(e.target)?e.target:e.format==="rug"?"rug":o[0]}var be=e=>e==="picture"?"assets/picture.bin":e==="park"?"assets/park-2.bin":Ce(e)?"assets/carpet-"+e+".bin":null;function Ge(e){if(["squares","grid","heart"].includes(e))return"Baker Hill Design pattern. The MIT license covers the code only.";if(e==="park")return"Map data \xA9 OpenStreetMap contributors, ODbL 1.0.";if(Ce(e))return"Knot chart from a public domain image by "+(e==="ardabil"?"Google Art Project.":"The Metropolitan Museum of Art.")}var se=e=>"fiber-"+e+".mjs";function He(e,o){let{id:n,diameter:a}=e,t=de(n,e);return{id:n,format:o==="rug"?"rug":o==="floor"&&n==="persian"?"carpet":"orb",...t,...o==="orb"&&a?{diameter:a}:{}}}function ue(e,o=fe(e),n=se(e.id),a=!1){let t=["renderer"];(o==="floor"||o==="mesh")&&t.push("surface: "+o),a&&t.push("selection: "+JSON.stringify(He(e,o)));let m=o==="floor"?"carpet":o==="mesh"?"fibers":o;return["import attach from './"+n+"'","","await renderer.init()","const "+m+" = await attach(scene, { "+t.join(", ")+" })",...o==="floor"&&e.id!=="persian"?["await "+m+".ready"]:[],"","// When removing the material","// "+m+".dispose()"].join(`
+`)}function Xe(e,o,n="",a="orb",t=se(e.id)){let m=He(e,a);return["// Fiber / "+e.id+` \xB7 Three.js r188 + WebGPU
+`,`// Includes the Tuft renderer, dye and yarn recipe. Keep your camera, lights and render loop.
+`,"// "+ue(m,a,t).replaceAll(`
+`,`
+// `)+`
+`,"export const selection = "+JSON.stringify(m,null,2)+`;
+`,o,`
+export default function attachMaterial(scene, options = {}) {
+  return addMaterial(scene, { ...selection, ...options.selection }, options, `+JSON.stringify(n)+`);
+}
+`]}var Ae=Math.sqrt(3)/2,Je={studio:[-.46,.62,.64],rim:[-.8,.42,.43],window:[-.6,.53,.6]},Ke={window:{power:12,color:"#ffdcb4"}},ie=new Map,Ct=.48;function Lt(e,o,n,{most:a=300,gap:t=1,hang:m=0,layout:c="honeycomb"}={}){if(e<1)return{pitch:a,spots:[]};let u=[e,o,n,a,t,m,c].join();if(ie.has(u))return ie.get(u);if(ie.size>=128&&ie.clear(),c!=="honeycomb"){let T=At(e,o/t,n/t,a,m,c);return ie.set(u,T),T}let d,w=[],h=()=>{let T=Math.max(...w),C=1+(w.length-1)*Ae+m,g=Math.min(a,o/T/t,n/C/t),j=0;w.forEach((q,X)=>{let s=(X-(w.length-1)/2)*Ae;for(let i=0;i<q;i++)j+=(i-(q-1)/2)**2+s*s});let x=w.reduce((q,X,s)=>q+X*(s-(w.length-1)/2),0),L=g*(1-6e-4*j/e)-1e-4*Math.abs(x-1);(!d||L>d.score+1e-9)&&(d={score:L,pitch:g,rows:w.slice()})},z=Math.min(e,Math.ceil(2.2*Math.sqrt(e*n/o))+2),R=T=>{if(!T){h();return}if(w.length>=z)return;let C=w.at(-1);for(let g of C===void 0?Array.from({length:e},(j,x)=>x+1):[C-1,C+1])g>0&&g<=T&&(w.push(g),R(T-g),w.pop())};R(e);let{pitch:P}=d,I=[];d.rows.forEach((T,C)=>{for(let g=0;g<T;g++)I.push({x:(g-(T-1)/2)*P,y:((C-(d.rows.length-1)/2)*Ae-m/2)*P})});let _={pitch:P,spots:I,rows:d.rows};return ie.set(u,_),_}function At(e,o,n,a,t,m){let c;function u(d,w,h=0){let z=d.map(x=>x.x),R=d.map(x=>x.y),P=Math.min(...z),I=Math.max(...z),_=Math.min(...R),T=Math.max(...R),C=Math.min(a,o/(I-P+1),n/(T-_+1+t)),g=C*(1-h);if(c&&c.score>=g)return;let j=d.map(({x,y:L})=>({x:(x-(I+P)/2)*C,y:(L-(T+_+t)/2)*C}));c={score:g,pitch:C,spots:j,rows:w}}if(m==="orbit"&&e>2){let d=e>=10?Math.round(e/3):0,w=Math.min(2,Math.max(.5,o/n)),h=(g,j,x)=>{let L=i=>({x:j*Math.sin(i),y:x*Math.cos(i)}),q=[0],X=256;for(let i=1;i<=X;i++){let f=2*Math.PI*(i-.5)/X;q.push(q.at(-1)+Math.hypot(j*Math.cos(f),x*Math.sin(f)))}let s=1;return Array.from({length:g},(i,f)=>{let S=q[X]*(f+.5)/g;for(;q[s]<S;)s++;return L(2*Math.PI*(s-1+(S-q[s-1])/(q[s]-q[s-1]))/X)})},z=Math.sqrt(w),R=1/z,P=h(e-d,z,R),I=.06*Math.log2(w);d&&P.push(...h(d,(.51+I)*z,(.51-I)*R));let _=1/0;for(let[g,j]of P.entries())for(let x of P.slice(0,g))_=Math.min(_,Math.hypot(j.x-x.x,j.y-x.y));P.sort((g,j)=>g.y-j.y);let T=[],C=[];for(let g=0;g<e;){let j=g+1;for(;j<e&&P[j].y-P[g].y<_*.66;)j++;T.push(j-g),C.push(...P.slice(g,j).sort((x,L)=>x.x-L.x)),g=j}u(C.map(({x:g,y:j})=>({x:g/_,y:j/_})),T)}else for(let d=1;d<=e;d++){let w=Math.ceil(e/d),h=w*d-e,z=[],R=[];if(h>=w||t&&e>1&&d===1)continue;let P=o>=n;for(let I=0;I<w;I++){let _=m==="grid"&&d>2?I<Math.ceil(h/2)||I>=w-Math.floor(h/2):I<h,T=d-Number(_);R.push(T);for(let C=0;C<T;C++){let g=C-((m==="wave"?d:T)-1)/2,j=m==="wave"?-.39*Math.cos(2*Math.PI*(P?g/d:(I-(w-1)/2)/w)):0;z.push({x:g+(P?0:j),y:I+(P?j:0)})}}u(z,R,.05*h/e)}return c}function Pt({pitch:e,spots:o},n){if(o.length<7)return o;let a=o.map(h=>h.x),t=o.map(h=>h.y),m=Math.max(...a),c=(Math.max(...t)+Math.min(...t))/2,u=Math.max(...t)-c,d=m*m+u*u,w=m?Math.max(0,Math.min(.028,(n-e)/(2*m)-1)):0;return o.map(({x:h,y:z})=>{let R=z-c,P=1-(h*h+R*R)/d,I=.04*P;return{x:h*(1+w+I),y:c+R*(1+I),scale:.932+.073*P}})}function qt(e,o,n,a){let t=(c,u,d)=>3*(1-c)*(1-c)*c*u+3*(1-c)*c*c*d+c*c*c,m=c=>{if(c<=0)return 0;if(c>=1)return 1;let u=0,d=1;for(let w=0;w<22;w++){let h=(u+d)/2;t(h,e,n)<c?u=h:d=h}return t((u+d)/2,o,a)};return m.css=`cubic-bezier(${e},${o},${n},${a})`,m}var xe=qt(.38,.02,.08,1),ce={open:920,close:820,page:680,sort:720},$e=(e,o,n)=>({x:e.x+(o.x-e.x)*n,y:e.y+(o.y-e.y)*n,d:e.d*(o.d/e.d)**n}),we=1.12,It=3.05,Pe=2/It;function Ye({wall:e,shelf:o,hero:n}){let a=Array.from(e.querySelectorAll(".tile")).map(s=>({el:s,cell:s.querySelector(".cell"),spot:{x:0,y:0},pitch:200}));a.forEach((s,i)=>{s.photo=i,s.hangs="pile"in s.cell.dataset,s.R=+s.cell.dataset.size||.12});let t=new Map(a.map(s=>[s.cell,s])),m=matchMedia("(prefers-reduced-motion:reduce)"),c=new Set,u=null,d=null,w=0,h=()=>a.filter(s=>!s.cell.hidden),z=()=>e.getBoundingClientRect();function R(s){let i=z();return{x:i.left+s.spot.x,y:i.top+s.spot.y,d:s.pitch*we*Pe}}function P(s){let i=new DOMMatrix(getComputedStyle(s.el).transform),f=R(s);return{x:f.x+i.e,y:f.y+i.f,d:f.d*(i.a||1)}}let I=(s,i)=>{let f=R(s);return`translate(${(i.x-f.x).toFixed(2)}px,${(i.y-f.y).toFixed(2)}px) scale(${(i.d/f.d).toFixed(4)})`};function _(s,i){for(let f of s.el.getAnimations())f.cancel();s.ride=null,s.at=i,s.el.style.transform=i?I(s,i):""}function T(s,i,f,{time:S,delay:k=0,end:K=f}){for(let b of s.el.getAnimations())b.cancel();if(s.ride=null,s.at=K,s.el.style.transform=K?I(s,K):"",m.matches||!S)return;let A=Math.abs(Math.log(f.d/i.d))>.02,U=A?20:1,l=[];for(let b=0;b<=U;b++)l.push({transform:I(s,$e(i,f,A?xe(b/U):b))});let y=s.el.animate(l,{duration:S,delay:k,fill:"backwards",easing:A?"linear":xe.css});return s.ride={a:y,from:i,to:f,time:S,delay:k},C.push(y),y}let C=[];function g(s){let i=++w,f=C;C=[],X.onmove?.(),document.body.classList.add("moving");let S=()=>{if(i===w){document.body.classList.remove("moving"),d=null;for(let k of a)k.el.classList.remove("leaving");X.onmove?.();for(let k of c)k()}};m.matches||!s||!f.length?S():Promise.allSettled(f.map(k=>k.finished)).then(S)}function j(s,i){let f=innerWidth,S=innerHeight,k=new Map,K=0;for(let A of a){if(A===s)continue;let U=R(A),l=U.x-i.x,y=U.y-i.y,b=Math.hypot(l,y)||1;l/=b,y/=b;let v=U.d*.85;if(!A.cell.hidden){let O=l>.001?(f+v-U.x)/l:l<-.001?(-v-U.x)/l:1/0,B=y>.001?(S+v-U.y)/y:y<-.001?(-v-U.y)/y:1/0;K=Math.max(K,Math.min(O,B))}k.set(A,{h:U,x:l,y,l:b})}for(let[A,U]of k)k.set(A,{x:U.h.x+U.x*K,y:U.h.y+U.y*K,d:U.h.d*1.1,wait:Math.min(110,16*U.l/A.pitch)});return k}function x({animate:s=!1}={}){let i=s&&!u?new Map(a.map(E=>[E,E.out?null:P(E)])):null;i&&(o.scrollTop=0);for(let E of a)E.out=E.cell.hidden,E.el.classList.remove("leaving");let f=h(),S=e.clientWidth,k=Math.max(150,o.clientHeight);e.style.height=k+"px";let K=S<640?6:36,A=S<640?10:22,U=f.filter(E=>E.hangs),l=Math.max(1,S-2*K),y=e.dataset.layout,b=Lt(f.length,l,k-A-10,{most:S<640?230:330,hang:U.length?Ct:0,layout:y}),{pitch:v,spots:O}=b,B=f.slice();if(U.length&&U.length<f.length){let E=Math.max(...O.map(G=>G.y)),F=O.map((G,te)=>te).filter(G=>E-O[G].y<.001),Q=f.filter(G=>!G.hangs),J=Math.min(F.length,U.length);B.fill(null);for(let G=0;G<J;G++)B[F[Math.floor((G+.5)*F.length/J)]]=U[G];Q.push(...U.slice(J));for(let G=0;G<B.length;G++)B[G]??=Q.shift()}let W=y==="grid"?Pt(b,l):O;if(B.forEach((E,F)=>{let Q=W[F];E.pitch=v*(Q.scale??1),E.spot={x:S/2+Q.x,y:(k-A+10)/2+Q.y},E.el.style.left=E.spot.x+"px",E.el.style.top=E.spot.y+"px",E.el.style.setProperty("--pitch",E.pitch+"px"),E.el.classList.toggle("low",O[F].y>k*.5-A-v*.8)}),u){L();return}if(!i){for(let E of a)_(E);X.onmove?.();return}let H={x:innerWidth/2,y:innerHeight/2};for(let E of a){let F=i.get(E);if(!!E.cell.hidden){if(!F)continue;E.el.classList.add("leaving");let p=F.x-H.x,N=F.y-H.y,Z=Math.hypot(p,N)||1,M=Math.hypot(innerWidth,innerHeight)*.62+F.d,Y={x:F.x+p/Z*M,y:F.y+N/Z*M,d:F.d};T(E,F,Y,{time:ce.sort});continue}let J=R(E),G=J.x-H.x,te=J.y-H.y,oe=Math.hypot(G,te)||1,r=Math.hypot(innerWidth,innerHeight)*.62+J.d;T(E,F??{x:J.x+G/oe*r,y:J.y+te/oe*r,d:J.d},J,{time:ce.sort,end:null})}g(ce.sort)}function L(){let s=R(u);for(let[i,f]of j(u,s))_(i,f);_(u,n(u.cell)),X.onmove?.()}function q(s,{animate:i=!0,step:f=0,from:S=null,change:k}={}){let K=s?t.get(s):null;if(K===u)return d;let A=u,U=new Map(a.map(b=>[b,P(b)]));S&&U.set(A,S),o.scrollTop=0,k?.(),u=K;for(let b of a)b.el.classList.toggle("hero",b===u||!u&&b===A);let l=!i||m.matches?0:u&&A?ce.page:u?ce.open:ce.close;if(u){let b=n(u.cell),v=j(u,R(u)),O=U.get(u);if(A){let W=innerWidth*.5+b.d*.9,H=f||1;O={x:b.x+H*W,y:b.y,d:b.d};for(let[F,Q]of v)F!==A&&_(F,Q);let E=U.get(A);T(A,E,{x:E.x-H*W,y:E.y,d:E.d},{time:l,end:v.get(A)})}else for(let[W,H]of v)W.cell.hidden?_(W,H):T(W,U.get(W),H,{time:l,delay:H.wait});d={ride:T(u,O,b,{time:l}),cell:u.cell,from:O,to:b,time:l,opening:!0,paging:!!A}}else{let b;for(let v of a){if(v.cell.hidden)continue;let O=R(v),B=Math.hypot(O.x-R(A).x,O.y-R(A).y),W=T(v,U.get(v),O,{time:l&&l-60,delay:v===A?0:Math.min(60,10*B/v.pitch),end:null});v===A&&(b=W)}d={ride:b,cell:A.cell,from:U.get(A),to:R(A),time:l&&l-60,opening:!1}}let y=d;return g(l),y}let X={arrange:x,show:q,settle:L,onmove:null,home:s=>R(t.get(s)),box(s){let i=t.get(s),f=R(i),S=i.pitch*we;return{left:f.x-S/2,top:f.y-S/2,width:S,height:S}},get open(){return u?.cell??null},get flight(){return d},get moving(){return document.body.classList.contains("moving")},onsettle(s){return c.add(s),()=>c.delete(s)},poses(){let s=z(),i=[],f=document.timeline.currentTime,S=u&&!d?1:0;if(d&&d.time){let k=this.progress(d);S=d.paging?1:d.opening?k:1-k}for(let k of a){if(k.cell.hidden&&!k.ride||u&&k!==u&&!k.ride)continue;let K={x:s.left+k.spot.x,y:s.top+k.spot.y,d:k.pitch*we*Pe},A=k.at??K;if(k.ride){let{a:U,from:l,to:y,time:b,delay:v}=k.ride;if(U.playState==="finished"||U.playState==="idle"){if(k.ride=null,k.cell.hidden)continue}else A=$e(l,y,U.startTime==null?0:xe((f-U.startTime-v)/b))}i.push({cell:k.cell,x:A.x,y:A.y,d:A.d,z:Math.max(0,A.d/K.d-1)*K.d*1.6,photo:k.photo,hangs:k.hangs,R:k.R,hero:k===u||d?.cell===k.cell})}return{list:i,near:S}},room(){let s=z(),i=innerWidth,f=innerHeight;return{x:i/2,y:s.top+(e.clientHeight||f)/2,s:Math.max(i/2.4,f/1.7),r:(a.find(S=>!S.cell.hidden)??a[0]).pitch*we*Pe/2}},progress({ride:s,time:i}){return!i||!s||s.playState==="finished"||s.playState==="idle"?1:s.startTime==null?0:xe((document.timeline.currentTime-s.startTime)/i)}};return X}function Qe(e,o=0){let n=Math.min(e.h,e.w)*(o?1.284/o:1)/(innerWidth<=635?1.15:1.26);return{x:e.left+e.w/2,y:e.top+e.h/2-Ut(o)*n/2,d:n}}var Ut=e=>e?.456*(e-1):0;var Ve=[7,5];var Ze={ball:{half:1.24,drop:0},hanging:{half:1.96,drop:.76}},le=40,ne=1.06,et=e=>[1,3,5].map(o=>(parseInt(e.slice(o,o+2),16)/255)**2.2),Ot=`#version 300 es
+in vec2 at;uniform vec4 box;uniform vec2 page;out vec2 p;
+void main(){p=at;vec2 q=(box.xy+at*box.zw)/page*2.-1.;gl_Position=vec4(q.x,-q.y,0.,1.);}`,jt=`#version 300 es
+precision highp float;precision highp int;
+in vec2 p;out vec4 color;
+uniform vec4 balls[${le}];uniform vec3 dyes[${le}];uniform int count,self;
+uniform vec3 sun,room;uniform float window,alone;uniform vec3 harder;
+float panes(vec3 q){
+ vec3 u=normalize(vec3(sun.z,0.,-sun.x)),v=cross(sun,u);float a=dot(q,u),b=dot(q,v);
+ float open=smoothstep(-1.17,-1.07,a)*(1.-smoothstep(.98,1.08,a))*smoothstep(-.60,-.52,b)*(1.-smoothstep(.70,.80,b));
+ float bars=smoothstep(.010,.034,abs(a+.40))*smoothstep(.010,.034,abs(a-.31))*smoothstep(.010,.034,abs(b-.12));
+ return open*mix(.16,1.,bars);
+}
+// Page pixels, y up, z towards you.
+vec3 inRoom(vec3 q){return vec3(q.x-room.x,q.y+room.y,q.z)/room.z;}
+float shaded(vec3 q){
+ float left=1.;
+ for(int i=0;i<count;i++){if(i==self)continue;
+  float r=balls[i].w;vec3 to=(balls[i].xyz-q)/r;float t=dot(to,sun);if(t<=0.)continue;
+  float off=sqrt(max(0.,dot(to,to)-t*t)),soft=.10+.20*t;
+  left*=mix(1.,smoothstep(${ne}-soft,${ne}+soft,off),smoothstep(0.,.25,t));}
+ return left;
+}
+// What is left of the sky, and the colour the others send back.
+float sky(vec3 q,vec3 n,out vec3 back){
+ float left=1.;back=vec3(0.);
+ for(int i=0;i<count;i++){if(i==self)continue;
+  float r=balls[i].w*${ne};vec3 to=balls[i].xyz-q;float d=dot(to,to);
+  float f=min(1.,r*r/d)*max(0.,.8*dot(n,to)/sqrt(d)+.2);left-=f;back+=f*dyes[i];}
+ return max(.12,left);
+}
+vec3 show(vec3 c){return pow(max(c,0.),vec3(1./2.2));}`,zt=jt+`
+uniform sampler2D shadeMap,litMap;uniform vec4 crop,ball;uniform vec3 frame,hero;uniform float fade;
+vec3 plain(vec4 t){vec3 c=pow(t.rgb/max(t.a,.004),vec3(2.2)),b=max(c-.53,0.);return min(c,.53)+b/max(1.-2.04*b,.12);}
+void main(){
+ vec2 uv=crop.xy+(p*.5+.5)*crop.zw;vec4 a=texture(shadeMap,uv),b=texture(litMap,uv);
+ float cover=max(a.a,b.a);if(cover<.004)discard;
+ // Where on the yarn this is. Hair falls straight down from the widest part.
+ vec2 e=vec2(p.x,-p.y)*frame.x-vec2(0.,frame.y);
+ vec3 at=vec3(e,0.);if(frame.y>0.)at.y=max(at.y,0.);
+ float r=length(at.xy);if(r>${ne})at.xy*=${ne}/r;at.z=sqrt(max(0.,${ne}*${ne}-dot(at.xy,at.xy)));
+ vec3 n=normalize(at),q=ball.xyz+vec3(e.x,e.y,at.z)*ball.w,back;
+ float open=mix(sky(q,n,back),1.,alone);
+ float group=.012+.988*shaded(q)*mix(1.,panes(inRoom(q)),window);
+ // By itself it has the light of the open view.
+ float y=dot(at,vec3(.433,.899,-.221))*hero.x+hero.y,x=dot(at,vec3(.447,.005,.895))*hero.x+hero.z;
+ float pane=smoothstep(-.141,-.07,y)*(1.-smoothstep(.36,.62,y))*(1.-.997*(1.-smoothstep(.014,.047,abs(y-.072))));
+ pane*=smoothstep(-.65,-.20,x)*mix(.15+.85*smoothstep(.012,.05,abs(x-.38)),1.,smoothstep(.053,.101,y))*(1.-.66*smoothstep(.072,.47,y));
+ float own=mix(1.,.012+.988*pane,window);
+ vec3 dark=plain(a),bright=plain(b);
+ vec3 c=dark*(open+back*2.2*(1.-alone))+max(bright-dark,0.)*mix(vec3(group),own*harder,alone);
+ vec3 high=max(c-.53,0.);c=min(c,.53)+high/(high*2.04+1.);
+ color=vec4(show(c),1.)*cover*fade;
+}`;function tt({stage:e,cluster:o,photo:n}){let a=document.createElement("canvas");a.id="scene",a.setAttribute("aria-hidden","true");let t=a.getContext("webgl2",{alpha:!0,premultipliedAlpha:!0,antialias:!1,powerPreference:"high-performance"});if(!t)return null;let m=l=>{let y=t.createProgram();for(let[v,O]of[[t.VERTEX_SHADER,Ot],[t.FRAGMENT_SHADER,l]]){let B=t.createShader(v);t.shaderSource(B,O),t.compileShader(B),t.attachShader(y,B)}if(t.bindAttribLocation(y,0,"at"),t.linkProgram(y),!t.getProgramParameter(y,t.LINK_STATUS)){let v=t.getProgramInfoLog(y)||Array.from(t.getAttachedShaders(y),O=>t.getShaderInfoLog(O)).join(`
+`);throw Error(v)}let b={};return{program:y,at:v=>b[v]??=t.getUniformLocation(y,v)}},c,u,d=!1,w=new Map,h=new Map,z=new Set;function R(){c=m(zt),u=t.createBuffer(),t.bindBuffer(t.ARRAY_BUFFER,u),t.bufferData(t.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),t.STATIC_DRAW),t.enableVertexAttribArray(0),t.vertexAttribPointer(0,2,t.FLOAT,!1,0,0),t.enable(t.BLEND),t.blendFunc(t.ONE,t.ONE_MINUS_SRC_ALPHA),t.pixelStorei(t.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!0)}try{R()}catch(l){return console.warn(l),null}function P(l){let y=t.createTexture();return t.bindTexture(t.TEXTURE_2D,y),t.texImage2D(t.TEXTURE_2D,0,t.RGBA8,t.RGBA,t.UNSIGNED_BYTE,l),t.generateMipmap(t.TEXTURE_2D),t.texParameteri(t.TEXTURE_2D,t.TEXTURE_MIN_FILTER,t.LINEAR_MIPMAP_LINEAR),t.texParameteri(t.TEXTURE_2D,t.TEXTURE_WRAP_S,t.CLAMP_TO_EDGE),t.texParameteri(t.TEXTURE_2D,t.TEXTURE_WRAP_T,t.CLAMP_TO_EDGE),y}function I(l,y=1,b=1){let v=document.createElement("canvas"),O=16;v.width=O*y,v.height=O*b;let B=v.getContext("2d",{willReadFrequently:!0});return B.imageSmoothingQuality="high",B.drawImage(l,0,0,v.width,v.height),Array.from({length:y*b},(W,H)=>{let E=B.getImageData(H%y*O+5,Math.floor(H/y)*O+5,6,6).data,F=[0,0,0],Q=0;for(let J=0;J<E.length;J+=4){for(let G=0;G<3;G++)F[G]+=(E[J+G]/255)**2.2*E[J+3];Q+=E[J+3]}return F.map(J=>J/(Q||1))})}let _=()=>w.get(T)?.lit,T="window",C=null,g=0,j=0,x=!1,L,q=new Promise(l=>{L=l});async function X(l){if(w.has(l))return;let y={};w.set(l,y);try{let[b,v]=await Promise.all(["-shade",""].map(async O=>{let B=new Image;return B.src=n("wall-"+l+O+".webp"),await B.decode(),B}));Object.assign(y,{images:[b,v],shade:P(b),lit:P(v),dyes:I(v,...Ve)})}catch(b){throw w.delete(l),b}l===T&&(j=performance.now()),f()}let s=()=>document.body.classList.add("seen-"+T);function i(l){l===T&&w.has(l)||(_()&&(C=T),T=l,d&&s(),X(l).then(()=>{L?.(!0),L=null,d||document.body.classList.add("together")},y=>{console.warn(y),s(),L?.(!1)}),j=performance.now(),f())}function f(){!x&&!d&&(x=!0,requestAnimationFrame(A))}let S=(l,y,...b)=>t["uniform"+b.length+"f"](l.at(y),...b);function k(l,y,b,v,O,B,W){let H=w.get(l);if(!H?.lit)return;let E=Math.min(le,b.length),F=new Float32Array(4*le),Q=new Float32Array(3*le),J=l==="window"?.62:.45,G=E;b.slice(0,E).forEach((M,Y)=>{F.set([M.x,-M.y,M.z,M.d/2],4*Y),Q.set((h.get(M.cell)?.dye??H.dyes[M.photo]).map(V=>V*J),3*Y)});for(let M of b.slice(0,E))for(let[Y,V]of M.hangs?[[.85,.9],[1.5,.8]]:[])G<le&&F.set([M.x,-M.y-Y*M.d/2,M.z,M.d/2*V],4*G++);let te=Je[l],oe=Math.hypot(...te);(M=>{t.useProgram(M.program),t.uniform4fv(M.at("balls"),F),t.uniform3fv(M.at("dyes"),Q),t.uniform1i(M.at("count"),G),S(M,"sun",...te.map(Y=>Y/oe)),S(M,"room",W.x,W.y,W.s),S(M,"window",+(l==="window")),S(M,"page",O,B)})(c),t.uniform1i(c.at("shadeMap"),0),t.uniform1i(c.at("litMap"),1),S(c,"fade",y);let p=Ke[l],N=et("#ffbd70");S(c,"harder",...p?et(p.color).map((M,Y)=>29*N[Y]/p.power/M):[1,1,1]);let Z=b.slice(0,E).map((M,Y)=>({t:M,i:Y})).sort((M,Y)=>M.t.d-Y.t.d);for(let{t:M,i:Y}of Z){if(z.has(M.cell))continue;let V=h.get(M.cell),re=V?.frame??(M.hangs?Ze.hanging:Ze.ball),ve=M.d/2,ae=re.half*ve;if(M.x+ae<0||M.x-ae>O||M.y+ae<0||M.y-ae>B)continue;V&&(V.shade.tex??=P(V.shade.source),V.lit.tex??=P(V.lit.source)),t.activeTexture(t.TEXTURE0),t.bindTexture(t.TEXTURE_2D,V?.shade.tex??H.shade),t.activeTexture(t.TEXTURE1),t.bindTexture(t.TEXTURE_2D,V?.lit.tex??H.lit),t.activeTexture(t.TEXTURE0);let[ge,je]=Ve,Me=Math.max(-1.1,Math.min(1.35,Math.log(M.R/.12)));S(c,"crop",...V?[0,0,1,1]:[M.photo%ge/ge,Math.floor(M.photo/ge)/je,1/ge,1/je]),S(c,"box",M.x,M.y+re.drop*ve,ae,ae),S(c,"frame",re.half,re.drop,0),S(c,"ball",M.x,-M.y,M.z,ve),S(c,"hero",Math.exp(Me*.3),.061*Me-.034,-.07*Me+.02),t.uniform1i(c.at("self"),Y),S(c,"alone",M.hero?v:0),t.drawArrays(t.TRIANGLE_STRIP,0,4)}}let K="";function A(l){x=!1;let y=!!_(),b=y?T:w.get(C)?.lit?C:null;if(d||!b)return;let v=innerWidth,O=innerHeight,B=Math.min(2,devicePixelRatio||1)*(v*O*Math.min(4,devicePixelRatio**2)>92e5?.75:1),W=[v,O,B].join();W!==K&&(K=W,a.width=Math.round(v*B),a.height=Math.round(O*B)),t.viewport(0,0,a.width,a.height),t.clearColor(0,0,0,0),t.clear(t.COLOR_BUFFER_BIT);let{list:H,near:E}=o.poses(),F=o.room();g=y&&C&&w.get(C)?.lit?Math.min(1,(l-j)/620):1,g<1?k(C,1,H,E,v,O,F):y&&(C=null),k(b,g*g*(3-2*g),H,E,v,O,F),(o.moving||g<1)&&f()}a.addEventListener("webglcontextlost",l=>{l.preventDefault(),d=!0,s(),document.body.classList.remove("together")}),a.addEventListener("webglcontextrestored",()=>{d=!1,R(),U()});function U(){K="";for(let l of w.values())l.images&&(l.shade=P(l.images[0]),l.lit=P(l.images[1]));for(let l of h.values())l.shade.tex=l.lit.tex=null;document.body.classList.add("together"),f()}return e.querySelector("#sunroom").after(a),addEventListener("resize",f),{canvas:a,select:i,draw:f,started:q,own(l,y,b){let v=h.get(l);if(v)for(let O of[v.shade,v.lit])O.tex&&t.deleteTexture(O.tex);h.delete(l),y&&h.set(l,{shade:{source:y[0]},lit:{source:y[1]},frame:b,dye:I(y[1])[0]}),f()},owns:l=>h.has(l),hide(l,y){z.has(l)!==y&&(y?z.add(l):z.delete(l),f())}}}function ot(e){let o=h=>document.getElementById(h),n=o("editor"),a=o("export"),t=o("ribbon"),m=o("size"),c=o("bench"),u={},d=()=>{let h=innerWidth,z=innerHeight,R=n.hidden?a.hidden?null:a:n,P=t.getBoundingClientRect().bottom+8,I=m.getBoundingClientRect(),_=c.getBoundingClientRect(),T=I.height?z-I.top+8:8;_.height&&(T=Math.max(T,z-_.top+8));let C=h<636||!t.offsetHeight?12:64,g=C+h-document.documentElement.clientWidth;if(R){let j=R.getBoundingClientRect();h<818&&z>560?T=Math.max(T,z-j.top+10):g=Math.max(g,h-j.left+8)}Object.assign(u,{top:P,bottom:T,left:C,right:g,w:Math.max(84,h-C-g),h:Math.max(84,z-P-T)})},w=new ResizeObserver(()=>{d(),e()});for(let h of[n,a,t,m,c])w.observe(h);return d(),{frame:u,measure:d}}var _t=null;var nt=()=>!!_t;var D=e=>document.getElementById(e);function he(e,o,n){let a=document.createElement("a");a.href=URL.createObjectURL(new Blob(o,{type:n})),a.download=e,a.click(),setTimeout(()=>URL.revokeObjectURL(a.href),2e4)}function Oe({id:e,detail:o,...n}){let a=new URLSearchParams({focus:e,...n});return o&&a.set("macro","1"),a.toString()}var rt=0,at=-1/0;function pe(e,o,n){if(!/^https?:$/.test(location.protocol))return;let a=()=>{let m=new URL(location.href),c=e?new URLSearchParams(Oe(e)):new URLSearchParams;!e&&n!=="window"&&c.set("lighting",n),o!=="all"&&c.set("set",o);let u=D("wall")?.dataset.layout;u&&u!=="grid"&&c.set("layout",u);for(let d of["show","live","dpr","log"])m.searchParams.has(d)&&c.set(d,m.searchParams.get(d));m.search=c.toString(),m.href!==location.href&&(history.replaceState(history.state,"",m.href),at=performance.now())};clearTimeout(rt);let t=125-(performance.now()-at);t>0?rt=setTimeout(a,t):a()}var Ie=()=>new URL(location.pathname,location.origin),ct=()=>/^https?:$/.test(location.protocol)&&!["localhost","127.0.0.1","[::1]"].includes(location.hostname),lt=e=>{let o=Ie();return o.search=Oe(e),o.href},qe=new Set;async function me(e){let o=typeof ee>"u"?{}:ee;try{let n=await fetch(e,{integrity:o[e],cache:qe.has(e)?"reload":"default"});if(!n.ok)throw Error("Missing "+e);return qe.delete(e),n}catch(n){throw qe.add(e),n}}var Dt=async e=>{let o=be(e);if(!o)return"";let n=globalThis.orbCharts?.[o];n||(n=await(await me(o)).blob());let a=new Uint8Array(await n.arrayBuffer()),t="";for(let m=0;m<a.length;m+=8192)t+=String.fromCharCode(...a.subarray(m,m+8192));return btoa(t)},st;async function Nt(e,o=fe(e)){let n=st??globalThis.orbRecipe??me("tuft-material.mjs").then(m=>m.text()),[a,t]=await Promise.all([n,Dt(e.id)]);return st=a,Xe(e,a,t,o)}var Ue={orb:"Sphere",floor:"Floor",rug:"Rug",mesh:"Mesh"},dt={floor:"Cover a flat, upward-facing floor in your scene.",mesh:"Grow strands on a mesh. Custom shapes may need a collider.",rug:"Place a finished rug with backing and fringe.",orb:"Add the sphere and its yarn as one group."};function it(e,o=ct(),n=fe(e)){let a=se(e.id);return[o?"Use the "+Ue[n].toLowerCase()+" version of "+lt({...e,target:n})+" in my Three.js scene. Read "+new URL("llms.txt",Ie()).href+" and save "+new URL("materials/"+e.id+".mjs",Ie()).href+" as "+a+".":"Use the attached "+a+" as a "+Ue[n].toLowerCase()+" in my Three.js scene.","Keep the included notices. The module contains the Tuft shader and recipe. Use an existing Three.js r188 WebGPURenderer. Check compatibility before changing dependencies.",dt[n],ue(e,n,a,o),"Keep the current lighting, camera, objects, renderer settings and render loop. Only apply it to the requested surface. Keep the handle, call dispose() on removal and verify a rendered frame and cleanup."].join(`
+`)}function ft(){let e=ct(),o=location.protocol==="file:",n=D("result"),a=D("manualCopy"),t=D("link"),m=D("export"),c=D("placements"),u=D("setupCode"),d,w,h,z,R=0,P=()=>e&&!I(),I=()=>d().id==="picture"&&nt();t.textContent=o?"Save view":"Copy link";let _=()=>{a.hidden=!0,n.textContent="",R++};function T(){_();let x=d();for(let L of c.children)L.setAttribute("aria-pressed",String(L.dataset.target===h));D("surfaceHint").textContent=dt[h],u.textContent=ue(x,h),D("setupTip").textContent="Save "+se(x.id)+" beside your code. "+(h==="floor"||h==="mesh"?"Use your own "+h+" variable.":"Use the returned group to position it.")}function C(x,L,q=null,X=null,s=null){d=x,w=q,z=s;let i=d(),f=Le(i.id);h=fe(i),D("useTitle").textContent=L,c.replaceChildren();for(let S of f){let k=document.createElement("button");k.textContent=Ue[S],k.dataset.target=S,k.onclick=()=>{h=S,X?.(S),T()},c.append(k)}c.hidden=f.length<2,D("credit").textContent=Ge(i.id)??"",D("shading").textContent=i.id==="hair"?"Directional hair shading":"Neural fiber shading",D("blender").hidden=!q,D("giveLabel").textContent=P()?"Copy for agent":"Copy & save for agent",D("others").hidden=!s,D("blender").open=D("setup").open=D("others").open=!1,D("useHint").textContent=P()?"The link includes your settings.":"Attach the saved file when you paste the instructions.",T()}async function g(x,L,q=R){try{await navigator.clipboard.writeText(x),q===R&&(n.textContent=L)}catch{if(q!==R)return;a.value=x,a.hidden=!1,a.focus(),a.select(),n.textContent="Copy the selected text."}}async function j(x,L){_();let q=R,X=se(x.id),s=L&&g(it(x,!1,h),"Instructions copied.",q);D("module").disabled=!0,P()||(D("give").disabled=!0);try{let i=await Nt(x,h);if(q!==R||m.hidden)return;he(X,i,"text/javascript"),s&&await s,q===R&&(n.textContent=L?n.textContent+" Attach "+X+".":"Saved "+X+".")}catch(i){console.error(i),s&&await s,q===R&&(n.textContent="Could not load this material. Please try again.")}finally{D("module").disabled=D("give").disabled=!1}}D("give").onclick=()=>P()?(_(),g(it(d(),!0,h),"Instructions and material link copied.")):j(d(),!0),D("copyCode").onclick=()=>(_(),g(ue(d(),h),"Code copied. Save the matching .mjs file too.")),D("module").onclick=()=>j(d(),!1),D("curves").onclick=async()=>{let x=w();if(!x){n.textContent="Wait for the yarn to finish growing.";return}let L=d();D("curves").disabled=!0;try{n.textContent="Reading strand positions\u2026";let q=await x.captureCurves(x.target,{origin:x.origin,name:L.id+" \xB7 "+L.format});he("fiber-"+L.id+"-"+L.format+".tuft",[q],"application/octet-stream"),n.textContent="Saved a still pose. Use the importer in Blender 5.2."}catch(q){n.textContent="Could not export. "+q.message}finally{D("curves").disabled=!1}},D("importer").onclick=async()=>{try{let x=globalThis.tuftImporter??await me("tuft_blender.py").then(L=>L.blob());he("tuft_blender.py",[x],"text/x-python"),n.textContent="In Blender, run this script once in the Text Editor. Then choose File \u2192 Import \u2192 Tuft curves."}catch{n.textContent="Could not load the Blender importer."}};for(let[x,L,q]of[["glb","glb",".glb"],["textures","textures","-textures.zip"]])D(x).onclick=async()=>{_();let X=R,s=d().id,i=f=>{X===R&&(n.textContent=f)};D("glb").disabled=D("textures").disabled=!0,i("Photographing the pile\u2026");try{he("fiber-"+s+q,[await z(L,f=>i("Photographing the pile\u2026 "+Math.round(f*100)+"%"))]),i("Saved fiber-"+s+q+".")}catch(f){console.error(f),i("Could not make the file. Please try again.")}finally{D("glb").disabled=D("textures").disabled=!1}};return t.onclick=async()=>{if(_(),I()){n.textContent="A link or saved view cannot carry your picture. Save the .mjs file instead.";return}let x={...d(),target:h};if(!o)return g(lt(x),e?"Material link copied.":"Local link copied. It works on this device.");let q=(await globalThis.orbSnapshot.text()).replace(/<html[^>]*>/i,'<html lang="en" data-view="'+Oe(x).replaceAll("&","&amp;")+'">');he("fiber-"+x.id+".html",[q],"text/html"),n.textContent="View saved. Open the HTML offline with WebGPU."},{reset:C,clear:_}}var $=e=>document.getElementById(e);function Bt(e,o){let n=new URLSearchParams(location.search||document.documentElement.dataset.view),a=$("wall"),t=$("sets"),m=$("lights"),c=$("export"),u=ft(),d=n.get("show")?.split(","),w=Array.from(a.querySelectorAll(".cell")),h=d&&w.some(r=>d.includes(r.dataset.material)),z=w.filter(r=>!h||d.includes(r.dataset.material)),R=$("sets").querySelectorAll("button"),P=(r,p)=>r.dataset.groups.split(" ").includes(p),I=!1,_,T,C,g=!1,j,x=n.get("set")||"all",L=["studio","rim"].includes(n.get("lighting"))?n.get("lighting"):"window",q=z.find(r=>r.dataset.material===n.get("focus")),X=r=>{document.body.dataset.light=L=r,f?f.select(r):document.body.classList.add("seen-"+r);for(let p of m.children)p.setAttribute("aria-pressed",String(p.dataset.light===r))},s=ot(()=>globalThis.fiberLibrary?.onframe()),i=Ye({wall:a,shelf:a.parentElement,hero:r=>Qe(s.frame,+r.dataset.pile||0)}),f=n.get("room")==="0"?null:tt({stage:$("stage"),cluster:i,photo:r=>globalThis.orbPhotos?.[r]??"assets/"+r});i.onmove=()=>f?.draw();let S=$("layouts");function k(r){a.dataset.layout=r;for(let p of S.children)p.setAttribute("aria-pressed",String(p.dataset.layout===r))}let K=[...S.children].find(r=>r.dataset.layout===n.get("layout"));k(K?.dataset.layout??"grid"),S.hidden=z.length<2;for(let r of S.children)r.onclick=()=>{i.open||r.dataset.layout===a.dataset.layout||(clearTimeout(T),k(r.dataset.layout),I&&globalThis.fiberLibrary.onlayout?globalThis.fiberLibrary.onlayout():(i.arrange({animate:!0}),pe(null,x,L)))};function A(){i.moving||(s.measure(),i.arrange())}i.onsettle(()=>{I||A()}),addEventListener("resize",()=>{I||A()});function U(r,p=!0){document.body.dataset.group=x=r;for(let N of R)N.setAttribute("aria-pressed",String(N.dataset.group===r));for(let N of w)N.hidden=!z.includes(N)||!P(N,r);i.arrange({animate:p})}for(let r of R){let p=r.dataset.group,N=z.filter(Z=>P(Z,p)).length;r.hidden=!N,r.lastElementChild.textContent=N,N&&q&&p===x&&!P(q,p)&&(x="all"),r.onclick=()=>{U(p),pe(null,p,L)}}Array.from(R).some(r=>r.dataset.group===x&&!r.hidden)||(x="all"),t.hidden=t.querySelectorAll("button:not([hidden])").length<=1,U(x,!1),X(L);for(let r of m.children)r.onclick=()=>{X(r.dataset.light),pe(null,x,L)};let l=r=>{let p=r.dataset.material,N=p===n.get("focus"),Z=+n.get("diameter"),M=N&&p==="persian"&&["rug","carpet"].includes(n.get("format"))?n.get("format"):"orb";return{id:p,format:M,lighting:L,...de(p,N?n:{}),...N&&Z>=.06&&Z<=2?{diameter:Z}:{},...N&&n.has("target")?{target:n.get("target")}:{}}};function y(){c.matches(":modal")&&(c.close(),c.hidden=!0,u.clear())}function b(r){if(clearTimeout(T),c.open)return;let p=()=>globalThis.fiberLibrary.read?.(r.dataset.material)??l(r);u.reset(p,r.querySelector("b").textContent),c.hidden=!1,c.showModal(),c.scrollTop=0,$("give").focus({preventScroll:!0})}c.addEventListener("cancel",r=>{r.preventDefault(),y()}),c.querySelector(".dismiss").addEventListener("click",y),c.addEventListener("click",r=>{if(r.target!==c)return;let p=c.getBoundingClientRect();(r.clientX<p.left||r.clientX>p.right||r.clientY<p.top||r.clientY>p.bottom)&&y()});function v(r){r&&console.warn("Using the material library without live 3D",r),H(),g=!0,i.show(null,{animate:!1,change:()=>document.body.classList.remove("close","loading")}),$("no").hidden=!1,$("preparing").hidden=!0,$("stage").hidden=!f,$("bench").hidden=$("size").hidden=!0;for(let p of $("stage").querySelectorAll("canvas:not(#scene)"))p.remove();a.inert=!1;for(let p of w)p.setAttribute("aria-label","Use "+p.querySelector("b").textContent),p.classList.remove("ready","warming","opening"),f?.hide(p,!1);document.querySelector("footer").inert=!1;for(let p of["back","subject","touchTools","detail","next","previous","editor","weaving"])$(p).hidden=!0;t.hidden=t.querySelectorAll("button:not([hidden])").length<=1,(C||q&&n.has("focus"))&&!c.open&&b(C||q),C=null,A()}function O(){return j??=navigator.gpu.requestAdapter({featureLevel:"compatibility"}).then(r=>{if(!r)return null;let p=["core-features-and-limits","float32-filterable","indirect-first-instance"];return n.has("log")&&p.push("timestamp-query"),r.requestDevice({requiredFeatures:p.filter(N=>r.features.has(N))})}).catch(()=>null)}function B(){if(clearTimeout(T),g||I||_)return;_=!0;let r=()=>{O(),e().catch(v)};if(!i.moving){r();return}o&&document.head.append(Object.assign(document.createElement("link"),{rel:"modulepreload",href:o}));let p=i.onsettle(()=>{p(),g||r()})}let W;function H(){W?.worker.terminate(),W=null}function E(r){let p=r.dataset.material;if(W||g||I||be(p))return;let N=l(r);if(N.format!=="orb")return;let Z=r.matches('[data-groups~="grooms"],[data-groups~="shag"]');if(!Z&&globalThis.orbGrower)return;let M=ye[p]?de(p,N):null;try{let Y=new Worker(globalThis.orbGrower??"grower.js"),V=W={worker:Y,id:p,options:M,early:Z,R:N.diameter?N.diameter/2:void 0};Y.onmessage=re=>{V.result=re},Y.onerror=()=>{W===V&&H()},Z&&Y.postMessage({id:p,R:V.R,options:M})}catch{H()}}function F(r){if(!W)return;if(r.s.id!==W.id||r.want!==(W.R??r.own)||JSON.stringify(r.params)!==JSON.stringify(W.options)){H();return}let p=W;return W=null,p}function Q(){document.body.classList.remove("loading","close"),$("bench").hidden=$("back").hidden=$("subject").hidden=!0,t.hidden=t.querySelectorAll("button:not([hidden])").length<=1,a.inert=!1}function J(){if(I||!C)return;H();let r=C;C=null;for(let p of["focus","format","target","diameter","zoom","magnify","panX","panY","macro",...Object.keys(ye[r.dataset.material]??{})])n.delete(p);pe(null,x,L),i.show(null,{change(){Q(),s.measure(),i.arrange()}}),$("preparing").hidden=!0,r.focus({preventScroll:!0})}function G(r,p=!0){C=r;let N=()=>{document.body.classList.add("close","loading"),a.inert=!0,$("subject").querySelector("strong").textContent=r.querySelector("b").textContent;let Z={id:r.dataset.material,about:r.querySelector("span").textContent};$("subject").querySelector("span").textContent=We(Fe(Z,l(r))),t.hidden=!0,$("preparing").hidden=$("bench").hidden=$("back").hidden=$("subject").hidden=!1,s.measure()};i.show(r,{animate:p,change:N}),$("back").onclick=J,$("use").onclick=()=>b(r),B(),E(r)}document.addEventListener("keydown",r=>{r.key==="Escape"&&!c.open&&J()});let te="",oe=r=>r.clientX+" "+r.clientY;document.addEventListener("pointermove",r=>{te=oe(r)},{capture:!0,passive:!0});for(let r of w){let p=r.parentElement.querySelector(".take");p.onclick=()=>b(r),r.addEventListener("click",N=>{g?(N.stopImmediatePropagation(),b(r)):I||G(r)}),r.addEventListener("pointerenter",N=>{!I&&!g&&N.pointerType==="mouse"&&oe(N)!==te&&(T=setTimeout(B,85))}),r.addEventListener("pointerleave",()=>clearTimeout(T))}globalThis.fiberLibrary={share:u,deviceReady:O,takeGrowth:F,fetchAsset:me,cluster:i,scene:f,space:s,onframe:A,activate(){return I=!0,C?document.body.classList.remove("loading"):Q(),C&&n.set("focus",C.dataset.material),n.set("set",x),n.set("lighting",L),n},still:v},navigator.gpu?q?G(q,!1):(h||n.has("live"))&&B():v()}return yt(Wt);})();
+
+FiberLibrary.library(()=>import('./orbs.js'),'orbs.js');
+</script>
+</html>

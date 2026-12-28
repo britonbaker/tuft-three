@@ -1,0 +1,1074 @@
+[
+  {
+    "id": "pdx",
+    "name": "Portland Airport",
+    "about": "PDX · 8.8 mm cut pile",
+    "module": "materials/pdx.mjs",
+    "selection": {
+      "id": "pdx",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "persian",
+    "name": "Persian garden",
+    "about": "Hand-knotted wool · 225 knots/in²",
+    "module": "materials/persian.mjs",
+    "selection": {
+      "id": "persian",
+      "format": "carpet",
+      "fiber": "wool",
+      "kpsi": 225,
+      "mm": 4.5,
+      "variation": 0.65
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "rug",
+      "orb"
+    ],
+    "formats": [
+      "orb",
+      "rug",
+      "carpet"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ],
+      "kpsi": [
+        80,
+        520,
+        225,
+        5
+      ],
+      "mm": [
+        2,
+        9,
+        4.5,
+        0.25
+      ],
+      "variation": [
+        0,
+        1,
+        0.65,
+        0.05
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "overlook",
+    "name": "Overlook Hotel",
+    "about": "The Shining · 13 mm cut pile",
+    "module": "materials/overlook.mjs",
+    "selection": {
+      "id": "overlook",
+      "format": "orb",
+      "fiber": "acrylic"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "acrylic",
+        "wool",
+        "cotton",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "long",
+    "name": "Extra-long yarn",
+    "about": "Knotted wool · two ends · 180 mm",
+    "module": "materials/long.mjs",
+    "selection": {
+      "id": "long",
+      "format": "orb",
+      "fiber": "wool",
+      "mm": 180,
+      "curl": 0.54
+    },
+    "surface": "mesh",
+    "placements": [
+      "mesh",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ],
+      "mm": [
+        60,
+        320,
+        180,
+        5
+      ],
+      "curl": [
+        0,
+        1,
+        0.54,
+        0.01
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "sid",
+    "name": "Sid’s bedroom",
+    "about": "Toy Story · 5–9 mm tufted wool",
+    "module": "materials/sid.mjs",
+    "selection": {
+      "id": "sid",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "sunset",
+    "name": "Sunset shag",
+    "about": "Retro waves · 38 mm shag",
+    "module": "materials/sunset.mjs",
+    "selection": {
+      "id": "sunset",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "hair",
+    "name": "Chestnut hair",
+    "about": "Combed strands · 110 mm",
+    "module": "materials/hair.mjs",
+    "selection": {
+      "id": "hair",
+      "format": "orb",
+      "mm": 110,
+      "curl": 0.26
+    },
+    "surface": "mesh",
+    "placements": [
+      "mesh",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "mm": [
+        25,
+        210,
+        110,
+        5
+      ],
+      "curl": [
+        0,
+        1,
+        0.26,
+        0.01
+      ]
+    },
+    "shading": "directional hair"
+  },
+  {
+    "id": "marquis",
+    "name": "Marriott Marquis",
+    "about": "Atlanta · 7 mm cut pile",
+    "module": "materials/marquis.mjs",
+    "selection": {
+      "id": "marquis",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "dude",
+    "name": "The Dude’s rug",
+    "about": "The Big Lebowski · 5 mm pile",
+    "module": "materials/dude.mjs",
+    "selection": {
+      "id": "dude",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "jungle",
+    "name": "Jungle Room",
+    "about": "Graceland · 55 mm shag",
+    "module": "materials/jungle.mjs",
+    "selection": {
+      "id": "jungle",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "lodge",
+    "name": "Red Room",
+    "about": "Twin Peaks floor · 9 mm pile",
+    "module": "materials/lodge.mjs",
+    "selection": {
+      "id": "lodge",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "budapest",
+    "name": "Grand Budapest",
+    "about": "Hotel lobby study · 8 mm pile",
+    "module": "materials/budapest.mjs",
+    "selection": {
+      "id": "budapest",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "clouds",
+    "name": "Andy’s clouds",
+    "about": "Toy Story wallpaper · 14 mm pile",
+    "module": "materials/clouds.mjs",
+    "selection": {
+      "id": "clouds",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "monica",
+    "name": "Monica’s rug",
+    "about": "Friends · 7 mm pile",
+    "module": "materials/monica.mjs",
+    "selection": {
+      "id": "monica",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "arcade",
+    "name": "Midnight arcade",
+    "about": "1990s blacklight · 6 mm pile",
+    "module": "materials/arcade.mjs",
+    "selection": {
+      "id": "arcade",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "daisy",
+    "name": "Flower power",
+    "about": "1960s lounge · 15 mm pile",
+    "module": "materials/daisy.mjs",
+    "selection": {
+      "id": "daisy",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "diner",
+    "name": "Cherry soda",
+    "about": "1950s diner · 8 mm pile",
+    "module": "materials/diner.mjs",
+    "selection": {
+      "id": "diner",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "beni",
+    "name": "Beni Ourain",
+    "about": "Moroccan diamonds · 24 mm pile",
+    "module": "materials/beni.mjs",
+    "selection": {
+      "id": "beni",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "pazyryk",
+    "name": "Pazyryk",
+    "about": "Lotus cross study · 5 mm pile",
+    "module": "materials/pazyryk.mjs",
+    "selection": {
+      "id": "pazyryk",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "tianjin",
+    "name": "Tianjin",
+    "about": "Art Deco lanterns · 9 mm pile",
+    "module": "materials/tianjin.mjs",
+    "selection": {
+      "id": "tianjin",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "shag",
+    "name": "Rust shag",
+    "about": "Loose yarn · 45 mm shag",
+    "module": "materials/shag.mjs",
+    "selection": {
+      "id": "shag",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "loop",
+    "name": "Loop pile",
+    "about": "Wool, 5 mm loops",
+    "module": "materials/loop.mjs",
+    "selection": {
+      "id": "loop",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "chunky",
+    "name": "Chunky loop",
+    "about": "Four-strand wool, 13 mm loops",
+    "module": "materials/chunky.mjs",
+    "selection": {
+      "id": "chunky",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "squares",
+    "name": "Cut pile",
+    "about": "Squares, acrylic, 13 mm",
+    "module": "materials/squares.mjs",
+    "selection": {
+      "id": "squares",
+      "format": "orb",
+      "fiber": "acrylic"
+    },
+    "credit": "Baker Hill Design pattern. The MIT license covers the code only.",
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "acrylic",
+        "wool",
+        "cotton",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "grid",
+    "name": "Sheared grid",
+    "about": "Acrylic · 11 mm cut pile",
+    "module": "materials/grid.mjs",
+    "selection": {
+      "id": "grid",
+      "format": "orb",
+      "fiber": "acrylic"
+    },
+    "credit": "Baker Hill Design pattern. The MIT license covers the code only.",
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "acrylic",
+        "wool",
+        "cotton",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "cutloop",
+    "name": "Cut and loop",
+    "about": "Wool, 13 mm tufts over 5 mm loops",
+    "module": "materials/cutloop.mjs",
+    "selection": {
+      "id": "cutloop",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "carved",
+    "name": "Carved",
+    "about": "Wool, shorn from 20 to 9 mm",
+    "module": "materials/carved.mjs",
+    "selection": {
+      "id": "carved",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "heart",
+    "name": "Half tufted",
+    "about": "Heart, acrylic, 18 mm, going in through the cloth",
+    "module": "materials/heart.mjs",
+    "selection": {
+      "id": "heart",
+      "format": "orb",
+      "fiber": "acrylic"
+    },
+    "credit": "Baker Hill Design pattern. The MIT license covers the code only.",
+    "surface": null,
+    "placements": [
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "acrylic",
+        "wool",
+        "cotton",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "park",
+    "name": "Many heights",
+    "about": "Central Park, wool, 7 to 14 mm",
+    "module": "materials/park.mjs",
+    "selection": {
+      "id": "park",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "credit": "Map data © OpenStreetMap contributors, ODbL 1.0.",
+    "surface": "level",
+    "placements": [
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "landscapes",
+    "name": "Hand knotted, Louvre, 1680",
+    "about": "90 knots a square inch",
+    "module": "materials/landscapes.mjs",
+    "selection": {
+      "id": "landscapes",
+      "format": "rug",
+      "fiber": "wool"
+    },
+    "credit": "Knot chart from a public domain image by The Metropolitan Museum of Art.",
+    "surface": null,
+    "placements": [
+      "rug",
+      "orb"
+    ],
+    "formats": [
+      "orb",
+      "rug"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "fame",
+    "name": "Hand knotted, Louvre, 1668–77",
+    "about": "90 knots a square inch",
+    "module": "materials/fame.mjs",
+    "selection": {
+      "id": "fame",
+      "format": "rug",
+      "fiber": "wool"
+    },
+    "credit": "Knot chart from a public domain image by The Metropolitan Museum of Art.",
+    "surface": null,
+    "placements": [
+      "rug",
+      "orb"
+    ],
+    "formats": [
+      "orb",
+      "rug"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "ardabil",
+    "name": "Hand knotted, Ardabil, 1539–40",
+    "about": "340 knots a square inch",
+    "module": "materials/ardabil.mjs",
+    "selection": {
+      "id": "ardabil",
+      "format": "rug",
+      "fiber": "wool"
+    },
+    "credit": "Knot chart from a public domain image by Google Art Project.",
+    "surface": null,
+    "placements": [
+      "rug",
+      "orb"
+    ],
+    "formats": [
+      "orb",
+      "rug"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "braided",
+    "name": "Braided",
+    "about": "Hand braided wool, 12 mm",
+    "module": "materials/braided.mjs",
+    "selection": {
+      "id": "braided",
+      "format": "orb",
+      "fiber": "wool"
+    },
+    "surface": null,
+    "placements": [
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  },
+  {
+    "id": "picture",
+    "name": "Your picture",
+    "about": "Any image · 7 mm wool pile",
+    "module": "materials/picture.mjs",
+    "selection": {
+      "id": "picture",
+      "format": "rug",
+      "fiber": "wool"
+    },
+    "surface": "level",
+    "placements": [
+      "rug",
+      "floor",
+      "orb"
+    ],
+    "formats": [
+      "orb"
+    ],
+    "controls": {
+      "fiber": [
+        "wool",
+        "cotton",
+        "acrylic",
+        "nylon",
+        "polyester",
+        "silk"
+      ]
+    },
+    "shading": "fitted yarn scattering"
+  }
+]
