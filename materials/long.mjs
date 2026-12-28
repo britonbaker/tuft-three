@@ -2398,11 +2398,17 @@ fn rSpeed(t:f32)->vec3f{
  return (mix(u,v,s-f32(i))-128.)*4./127.*smoothstep(0.,.25,t);
 }
 var<private> sMean:vec4f;var<private> sRoot:vec3f;var<private> sNap:vec4f;var<private> sAxis:vec3f;
+var<private> sUnit:f32;
 fn rStrand(id:u32){
  sId=i32(id);sP=i32(${U("kind")}.z);let R=${U("body")}.x;let cut=${U("kind")}.x;
  sRoot=rFetch(0).xyz;sR=R*rFetch(3).w;sRoll=rFetch(0).w;sDown=min(.9,max(0.,-rFetch(2).w));
  // Cut shorter by the caller: everything below runs over the part that is left, 0 to 1.
- sKeep=1.;if(${U("nub")}.y>.5){sKeep=clamp(ropeBeads.value[sId].z,0.,1.);}sLen=rFetch(5).w*max(sKeep,.02)/sR;
+ // As the brush opens, measure the cut in physical yarn radii. Using
+ // the grouped footprint here can push the cut right through the root.
+ let tip=rFetch(2*sP-2).xyz;
+ sPx=.5*R/rPixel(tip);
+ sUnit=mix(1.,${U("sewn")}.w,smoothstep(7.,17.,sPx));
+ sKeep=1.;if(${U("nub")}.y>.5){sKeep=clamp(ropeBeads.value[sId].z,0.,1.);}sLen=rFetch(5).w*max(sKeep,.02)/(sR*sUnit);
  // Far away a pile's strands are finer than a pixel. Some shrink out of the
  // way, each at its own distance, and the rest widen to cover for them.
  if(cut>.5&&${U("nub")}.z<.5){
@@ -2417,16 +2423,14 @@ fn rStrand(id:u32){
  // the surviving tuft instead of exposing the dark cloth through gaps.
  if(${U("pass")}.w>0.){sR*=1.+.36*(1.-smoothstep(.45,1.28,.5*R/rPixel(rFetch(0).xyz)));}
  let form=${U("form")};
- sTwist=form.y*(.72+.6*rRnd(sId,1,7))*select(1.,-1.,form.x<.5&&rRnd(sId,2,7)<.5);
+ sTwist=form.y*sUnit*(.72+.6*rRnd(sId,1,7))*select(1.,-1.,form.x<.5&&rRnd(sId,2,7)<.5);
  sWear=0.;sBare=0.;if(sP>3){sWear=rFetch(7).w;sBare=floor(.5*sWear+.01)/31.;sWear-=62.*sBare;}
- let tip=rFetch(2*sP-2).xyz;
  sNap=vec4f(0.);sAxis=tip-sRoot;
  if(sP>2){sNap.w=max(0.,-rFetch(4).w);}
  if(sDown>.003&&sDown<.18){
   let seen=smoothstep(.003,.01,sDown)*(1.-smoothstep(.05,.18,sDown));
   sNap=vec4f((tip-sRoot)*(seen/max(1.e-6,rFetch(5).w)),sNap.w);
  }
- sPx=.5*R/rPixel(tip);
  sMean=vec4f(rDyeAt(1.),sPx);
  // Too small for its fibres and big enough to see, a cut end is a few wisps of them.
  sWisp=min(1.,${U("brush")}.w)*smoothstep(1.1,2.6,sPx)*(1.-smoothstep(5.,15.,sPx))*(1.-.5*min(1.,1.6*${U("nub")}.x));
@@ -2455,7 +2459,7 @@ fn rSpine(t:f32)->Spine{
  // No strand is wound dead straight: its middle wanders.
  let x=t*sLen;let k=${U("form")}.w*sR*smoothstep(0.,3.,x);
  o.at+=k*(o.lat*rLine(x*.22,sId+11)+o.vert*rLine(x*.22,sId+23));
- o.at+=o.along*max(0.,t-1.)*sLen*sR;
+ o.at+=o.along*max(0.,t-1.)*sLen*sR*sUnit;
  // A loc draws together where it leaves the scalp, and starts under the skin.
  if(${U("kind")}.x<.5&&${U("sewn")}.x==0.){o.at-=o.along*sR*1.1*(1.-smoothstep(0.,1.6,x));}
  return o;
@@ -2491,7 +2495,10 @@ fn rPlied()->f32{return ${U("ply")}.y*step(1.5,${U("ply")}.x);}
 // A paired guide can reuse the former while its tip opens with distance.
 fn rRadius(th:f32,t:f32)->vec4f{
  let cut=${U("kind")}.x;let form=${U("form")};let x=t*sLen;let left=max(0.,(1.-t)*sLen);
- var w=mix(${U("ends")}.x,1.,smoothstep(0.,.14,t))*mix(1.,sTip,select(smoothstep(.62,1.,t),smoothstep(-2.4,-.4,-left),cut>.5));
+ // The shoulder still spans the grouped stitches. Restore their overlap
+ // as fine fibres replace the solid tip. Single stitches have sUnit=1.
+ var w=mix(${U("ends")}.x,1.,smoothstep(0.,.14,t))*mix(1.,sTip,select(smoothstep(.62,1.,t),smoothstep(-2.4,-.4,-left*sUnit),cut>.5));
+ w*=1.+.4*(1.-sUnit);
  if(cut<.5){w*=.52+.48*smoothstep(-.2,2.2,x);}
  w*=1.+form.z*(rLine(x*.31,sId+31)+.6*rLine(x*.83,sId+37));
  // Knots of matted hair, and pile crushed by wear.
@@ -2826,7 +2833,7 @@ fn rLockAt(w:f32,q:Spine,R0:f32)->vec3f{
  let way=6.2831853*fU.y;
  let out=round*(1.-cos(turn));let drop=round*(sin(turn)-turn)*.75;
  lRad=q.lat*cos(th)+q.vert*sin(th);
- return q.at+sTrail*w*w+sR*(lRad*R+q.lat*(lean*cos(own)+out*cos(way)+crimp*cos(c1))+q.vert*(lean*sin(own)+out*sin(way)+crimp*sin(c2))+q.along*(drop-.18*lean));
+ return q.at+sTrail*w*w+sR*(lRad*R+q.lat*(lean*cos(own)+out*cos(way)+crimp*cos(c1))+q.vert*(lean*sin(own)+out*sin(way)+crimp*sin(c2))+q.along*(drop-.18*lean)*sUnit);
 }
 // Only the last bend opens out. Keep the twist in phase below the
 // shears, even on a fibre whose cut falls a little above its neighbours.
@@ -2881,7 +2888,7 @@ fn stapleRun(p:vec3f,k:i32,g:texture_3d<f32>,s:sampler){
   if(!onSide){R0=rBody(fA+.62*sTwist*(fDeep+fLift),min(hStart,1.-.6/sLen)).x*.99;}
   if(onSide){q=rLoose(p.y,spine,rBody(rTurn(p.y),min(lt,1.-.6/sLen)).x);}else if(lock){q=rLockAt(py,spine,R0);}else{q=rStapleAt(p.y,spine,R0);}
   rad=lRad;
-  spine.at+=up*.04*hSpan*sLen*sR;var q2:vec3f;
+  spine.at+=up*.04*hSpan*sLen*sR*sUnit;var q2:vec3f;
   if(onSide){q2=rLoose(p.y+.04,spine,rBody(rTurn(p.y),min(lt,1.-.6/sLen)).x);}else if(lock){q2=rLockAt(py+.04,spine,R0);}else{q2=rStapleAt(p.y+.04,spine,R0);}
   T=normalize(q2-q+vec3f(1.e-9));
  }
@@ -3481,7 +3488,7 @@ function ropeDraw({ G, sim, backend, style, form = {}, thread = "#b5452e", beads
   group.name = "Tuft ropes";
   const set = Array.from({ length: SET.total }, () => new THREE6.Vector4()), put = (k, ...v) => set[SET[k]].set(...v);
   put("braid", ...f.braid ?? [0, 0, 0, 0]);
-  put("sewn", f.repeats ?? 0, f.sheen ?? 0, f.sheenTight ?? 8, 0);
+  put("sewn", f.repeats ?? 0, f.sheen ?? 0, f.sheenTight ?? 8, f.lock?.unit ?? 1);
   put("form", f.plies, f.twist, f.lump, f.kink);
   put("ends", f.root, f.tip, f.wrap, f.loft);
   put("grown", ...new THREE6.Color(f.natural ?? "#1a110c").toArray(), f.grown ?? 0);
@@ -5934,6 +5941,7 @@ function plan(L0, real, fit2, light, grown) {
   if (long) return [R, { ...base, shadows: true, preset: "shag", length: L.mm / 1e3, spacing: gap, radius: (L.fat ?? 145e-5) * density, lift: 0.62, clump: 0.35, shade: 1, sleep: 4, ...L.swing, form: { light: light * (L.light ?? 1), ...L.look, gpu: { ball: R } } }];
   const carving = L.carve && !grown ? new Float32Array(4 * dots.length) : null;
   const cut = cutPile(L.shear ? { ...L, full: L.full + 0.26 * Math.min(1, L.mm / 1e3 / R) } : L, R, light);
+  if (cut.form.gpu.lock) cut.form.gpu.lock.unit = 1 / density;
   return [R, {
     ...base,
     ...cut,
